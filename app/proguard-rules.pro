@@ -1,0 +1,8 @@
+-keep class org.mapsforge.** { *; }
+-keep class com.caverock.androidsvg.** { *; }
+-dontwarn org.mapsforge.**
+-dontwarn com.caverock.androidsvg.**
+-dontwarn org.xmlpull.**
+-dontwarn org.kxml2.**
+-keep class btools.** { *; }
+-dontwarn btools.**

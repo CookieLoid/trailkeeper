@@ -1,0 +1,18 @@
+package app.trailkeeper.core
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class TilesTest {
+    @Test fun `a square knows its place on earth`() {
+        val t = Tile(14, 8474, 5557)
+        assertTrue(6.200 in t.west..t.east); assertEquals(180.0, Tile(1, 1, 0).east, 1e-9)
+        assertEquals(85.0511, Tile(0, 0, 0).north, 1e-3); assertEquals(0.0, Tile(1, 0, 0).south, 1e-9); assertEquals(Tile(13, 4237, 2778), t.parent)
+    }
+    @Test fun `only squares on screen are asked for, middle first`() {
+        val v = Tiles.visible(10, 1000.0, 1000.0, 600, 900, 300.0)
+        assertEquals((3..5).flatMap { x -> (3..6).map { Tile(10, x, it) } }.toSet(), v.toSet()); assertEquals(4, v.first().x)
+        assertEquals(setOf(Tile(1, 0, 0), Tile(1, 0, 1), Tile(1, 1, 0), Tile(1, 1, 1)), Tiles.visible(1, -200.0, -200.0, 5000, 5000, 300.0).toSet())
+    }
+    @Test fun `never zooms past what the server has`() { assertEquals(13, Tiles.zoomFor(12)); assertEquals(17, Tiles.zoomFor(20)) }
+}
