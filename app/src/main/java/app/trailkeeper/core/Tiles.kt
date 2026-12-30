@@ -8,6 +8,7 @@ import kotlin.math.sinh
 /** One square of the online map. */
 data class Tile(val z: Int, val x: Int, val y: Int) {
     val parent get() = Tile(z - 1, x shr 1, y shr 1)
+    val children get() = listOf(Tile(z + 1, 2 * x, 2 * y), Tile(z + 1, 2 * x + 1, 2 * y), Tile(z + 1, 2 * x, 2 * y + 1), Tile(z + 1, 2 * x + 1, 2 * y + 1))
     val west get() = x * 360.0 / (1 shl z) - 180
     val east get() = (x + 1) * 360.0 / (1 shl z) - 180
     val north get() = lat(y)
@@ -19,6 +20,10 @@ object Tiles {
     const val MAX_ZOOM = 17
     /** The closest map zoom at which online pictures still look sharp. */
     const val SHARPEST = MAX_ZOOM - 1
+    /** Up to here OpenTopoMap draws a green and brown overview, and deeper a white hiking map. */
+    private const val OVERVIEW = 10
+    /** True when a square of zoom [b] may stand in for one of zoom [a] that is still loading. */
+    fun alike(a: Int, b: Int) = (a <= OVERVIEW) == (b <= OVERVIEW)
     /** Squares are 256 pixels, so a sharp phone screen needs those of one zoom level deeper. */
     fun zoomFor(mapZoom: Int) = (mapZoom + 1).coerceAtMost(MAX_ZOOM)
 

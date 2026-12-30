@@ -114,7 +114,7 @@ fun SettingsScreen(watcher: ScreenWatcher) {
             Head("About")
             Card2 {
                 Title("Credits")
-                Text("Map data, huts and bivouacs © OpenStreetMap contributors (ODbL). Maps by OpenAndroMaps. Online map: © OpenTopoMap (CC-BY-SA), with SRTM elevation. ${Relief.CREDIT} Contours from Viewfinderpanoramas and Sonny. Map style: Elevate by Tobias Kühn, unmodified. Map engine and world map: mapsforge (LGPL). Route planning: BRouter (MIT) with its hiking profile by poutnikl. Weather data by Open-Meteo.com (CC BY 4.0).", color = Muted)
+                Text("Map data, huts and bivouacs © OpenStreetMap contributors (ODbL). Maps by OpenAndroMaps. Online map: © OpenTopoMap (CC-BY-SA), with SRTM elevation. ${Relief.CREDIT} Contours from Viewfinderpanoramas and Sonny. Map style: based on Elevate by Tobias Kühn, with calmer routes (CC BY-NC-SA 4.0). Map engine and world map: mapsforge (LGPL). Route planning: BRouter (MIT) with its hiking profile by poutnikl. Weather data by Open-Meteo.com (CC BY 4.0).", color = Muted)
                 TextButton({ open(ctx, "https://www.openandromaps.org/en/license") }) { Text("Map and style licence") }
                 Text("Maps can be wrong or out of date. Carry a paper map and compass on serious routes.", color = Muted)
             }

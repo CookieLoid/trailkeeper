@@ -107,8 +107,8 @@ fun MapScreen(surface: MapSurface, watcher: ScreenWatcher) {
                     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         GpsPill(fix, age, go.permission)
                         // With little room, only say so when it is not simply your own map.
-                        val own = detail && maps.isNotEmpty() && (o.ownFirst || !online)
-                        if (!own || !tight) Pill(if (own) "Downloaded map" else if (online) "Online map" else if (webShown) "Saved online map" else "World outline only")
+                        val own = detail && maps.isNotEmpty() && !webShown
+                        if (!own || !tight) Pill(if (own) "Downloaded map" else if (webShown) (if (online) "Online map" else "Saved online map") else "World outline only")
                     }
                     if (!plan.active) { Spacer(Modifier.width(8.dp)); RoundButton(Icons.Rounded.Layers, "Map options, weather and settings") { menu = true } }
                 }

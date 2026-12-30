@@ -16,7 +16,7 @@ object Hills {
     fun name(lat: Int, lon: Int) = String.format(Locale.ROOT, "%s%02d%s%03d", if (lat < 0) "S" else "N", Math.abs(lat), if (lon < 0) "W" else "E", Math.abs(lon))
     fun url(name: String) = "https://s3.amazonaws.com/elevation-tiles-prod/skadi/${name.take(3)}/$name.hgt.gz"
     fun at(p: GeoPoint) = name(floor(p.lat).toInt(), floor(p.lon).toInt())
-    private fun corner(name: String) = GeoPoint(name.substring(1, 3).toInt() * (if (name[0] == 'S') -1.0 else 1.0), name.substring(4, 7).toInt() * (if (name[3] == 'W') -1.0 else 1.0))
+    fun corner(name: String) = GeoPoint(name.substring(1, 3).toInt() * (if (name[0] == 'S') -1.0 else 1.0), name.substring(4, 7).toInt() * (if (name[3] == 'W') -1.0 else 1.0))
 
     /** Every square a map touches. A sliver along the edge does not count. */
     fun cells(south: Double, west: Double, north: Double, east: Double): List<String> {

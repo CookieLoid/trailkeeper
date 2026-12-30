@@ -1,6 +1,7 @@
 package app.trailkeeper.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
@@ -15,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.trailkeeper.BuildConfig
+import app.trailkeeper.core.Area
 import app.trailkeeper.core.Fix
 import app.trailkeeper.core.GeoPoint
+import app.trailkeeper.core.MapChoice
 import app.trailkeeper.core.Spot
 import app.trailkeeper.core.SpotIndex
 import app.trailkeeper.core.SpotKind
@@ -101,7 +104,7 @@ class MapSurface(private val ctx: Context) {
         view.setBuiltInZoomControls(false); view.isClickable = true; view.mapScaleBar.isVisible = true
         view.mapScaleBar.marginVertical = (132 * dp).toInt(); view.mapScaleBar.marginHorizontal = (12 * dp).toInt()
         view.setZoomLevelMin(2); view.setZoomLevelMax(CLOSEST)
-        listOf(web, names, camps, routeEdge, route, track, planEdge, plan, spots, stops, me).forEach { view.layerManager.layers.add(it) }
+        listOf(First(), web, names, camps, routeEdge, route, track, planEdge, plan, spots, stops, me).forEach { view.layerManager.layers.add(it) }
         view.addInputListener(object : InputListener { override fun onMoveEvent() { follow = false }; override fun onZoomEvent() {} })
         val v = Prefs.lastView
         view.setCenter(LatLong(v?.first ?: 50.2, v?.second ?: 5.6)); view.setZoomLevel((v?.third ?: 12).toByte())
@@ -124,9 +127,9 @@ class MapSurface(private val ctx: Context) {
         val c = AndroidUtil.createTileCache(ctx, "world", view.model.displayModel.tileSize, 1f, view.model.frameBufferModel.overdrawFactor, false)
         val l = object : TileRendererLayer(c, MapFile(file), view.model.mapViewPosition, false, false, false, gf) {
             /** No work for what is completely hidden under a better map. */
-            override fun draw(b: BoundingBox, z: Byte, canvas: Canvas, tl: Point, r: Rotation) { if (web.needsBase && !web.inside(b)) super.draw(b, z, canvas, tl, r) }
+            override fun draw(b: BoundingBox, z: Byte, canvas: Canvas, tl: Point, r: Rotation) { if (web.needsBase && !(web.showing == MapChoice.Show.OWN && web.share > 0.999)) super.draw(b, z, canvas, tl, r) }
         }
-        l.setXmlRenderTheme(StreamRenderTheme("", ctx.assets.open("world.xml"))); view.layerManager.layers.add(0, l); world = l; worldCache = c
+        l.setXmlRenderTheme(StreamRenderTheme("", ctx.assets.open("world.xml"))); view.layerManager.layers.add(1, l); world = l; worldCache = c
     }
 
     fun center() = view.model.mapViewPosition.center.let { GeoPoint(it.latitude, it.longitude) }
@@ -150,7 +153,7 @@ class MapSurface(private val ctx: Context) {
     fun showMaps(maps: List<InstalledMap>, extras: Set<MapLayer>, relief: Set<String>, dark: Boolean) {
         // The dark map swaps light and shadow, which would turn valleys into ridges.
         val look = Look(maps, extras, if (dark) emptySet() else relief, dark); if (look == shown) return
-        val first = shown?.maps.isNullOrEmpty(); shown = look; web.boxes = maps.map { it.box }; web.requestRedraw()
+        val first = shown?.maps.isNullOrEmpty(); shown = look; web.maps = maps; web.requestRedraw()
         tiles?.let { view.layerManager.layers.remove(it); it.onDestroy() }; tiles = null
         cache?.destroy(); cache = null; hills?.interruptAndDestroy(); hills = null
         if (maps.isEmpty()) return
@@ -161,7 +164,7 @@ class MapSurface(private val ctx: Context) {
         val size = view.model.displayModel.tileSize; val kind = if (dark) "tiles-dark-" else "tiles-light-"; val id = kind + Integer.toHexString(listOf(look.relief.sorted(), maps.map { listOf(it.file.name, it.bytes, it.file.lastModified()) }, extras.map { it.name }.sorted(), size, BuildConfig.VERSION_CODE).hashCode())
         ctx.externalCacheDir?.let { dir -> thread(isDaemon = true, priority = Thread.MIN_PRIORITY) { dir.listFiles { f -> f.name.startsWith("tiles") && f.name != id && !f.name.startsWith(if (dark) "tiles-light-" else "tiles-dark-") }?.forEach { it.deleteRecursively() } } }
         val c = AndroidUtil.createTileCache(ctx, id, size, 1f, view.model.frameBufferModel.overdrawFactor, true)
-        val provider = ZipXmlThemeResourceProvider(ZipInputStream(ctx.assets.open("Elevate.zip")))
+        val provider = ZipXmlThemeResourceProvider(ZipInputStream(ctx.assets.open("style.zip")))
         val theme = ZipRenderTheme("Elevate.xml", provider, object : XmlRenderThemeMenuCallback {
             override fun getCategories(menu: XmlRenderThemeStyleMenu): Set<String> {
                 val style = menu.getLayer("elv-hiking") ?: menu.getLayer(menu.defaultValue)
@@ -172,8 +175,8 @@ class MapSurface(private val ctx: Context) {
         val layer = object : TileRendererLayer(c, store, view.model.mapViewPosition, false, true, false, gf, hills) {
             /** Outside its own area this map is blank, so only its area is drawn and the world shows around it. */
             override fun draw(b: BoundingBox, z: Byte, canvas: Canvas, tl: Point, r: Rotation) {
-                if (!web.needsBase) return
-                if (web.inside(b)) { super.draw(b, z, canvas, tl, r); return }
+                if (web.showing != MapChoice.Show.OWN) return
+                if (web.share > 0.999) { super.draw(b, z, canvas, tl, r); return }
                 val c2 = AndroidGraphicFactory.getCanvas(canvas); val size = MercatorProjection.getMapSize(z, displayModel.tileSize); val area = Path()
                 maps.forEach { m ->
                     area.addRect((MercatorProjection.longitudeToPixelX(m.box.minLongitude, size) - tl.x).toFloat(), (MercatorProjection.latitudeToPixelY(m.box.maxLatitude, size) - tl.y).toFloat(),
@@ -182,7 +185,7 @@ class MapSurface(private val ctx: Context) {
                 c2.save(); c2.clipPath(area); super.draw(b, z, canvas, tl, r); c2.restore()
             }
         }
-        layer.setXmlRenderTheme(theme); view.layerManager.layers.add(if (world == null) 0 else 1, layer)
+        layer.setXmlRenderTheme(theme); view.layerManager.layers.add(if (world == null) 1 else 2, layer)
         cache = c; tiles = layer
         val here = view.model.mapViewPosition.center
         if (first && Prefs.lastView == null && maps.none { it.box.contains(here) }) view.setCenter(maps[0].box.centerPoint)
@@ -239,55 +242,62 @@ class MapSurface(private val ctx: Context) {
     fun save() = view.model.mapViewPosition.let { Prefs.lastView = Triple(it.center.latitude, it.center.longitude, it.zoomLevel.toInt()) }
     fun destroy() { save(); OnlineMap.onChange = null; main.removeCallbacksAndMessages(null); view.destroyAll(); hills?.interruptAndDestroy() }
 
-    /**
-     * The online map, drawn over the downloaded one. Where a square is missing the downloaded map shows through,
-     * so a lost signal never leaves a hole. Without internet the downloaded map wins wherever it reaches.
-     */
+    /** The online map, and the choice between it and your own maps for the whole screen. */
     private inner class Web : Layer() {
-        @Volatile var boxes: List<BoundingBox> = emptyList(); @Volatile var ownFirst = true
-        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        /** False while online squares cover the whole screen, so the maps underneath are not drawn for nothing. */
-        @Volatile var needsBase = true; private var holeSince = 0L
-        /** True when one downloaded map covers everything on screen. */
-        fun inside(b: BoundingBox) = boxes.any { b.minLatitude >= it.minLatitude && b.maxLatitude <= it.maxLatitude && b.minLongitude >= it.minLongitude && b.maxLongitude <= it.maxLongitude }
-        /** While you drag the online map, new squares usually come within a second. Only a lasting hole is worth drawing the map underneath. */
-        private fun hole(open: Boolean, on: Boolean, own: Boolean) {
-            val was = needsBase; val now = SystemClock.elapsedRealtime()
-            if (!open) { holeSince = 0; needsBase = false }
-            else if (!on || own) needsBase = true
-            else if (holeSince == 0L) { holeSince = now; main.postDelayed({ requestRedraw() }, 1300) }
-            else if (now - holeSince > 1200) needsBase = true
-            if (needsBase && !was) requestRedraw()
+        @Volatile var maps: List<InstalledMap> = emptyList(); @Volatile var ownFirst = true
+        /** OpenTopoMap is much more colourful than the downloaded maps. Softer, switching between the two is less of a jump. */
+        private fun soft(colour: Float, strength: Float) = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            val up = (1 - strength) * 250
+            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(colour); postConcat(ColorMatrix(floatArrayOf(strength, 0f, 0f, 0f, up, 0f, strength, 0f, 0f, up, 0f, 0f, strength, 0f, up, 0f, 0f, 0f, 1f, 0f))) })
         }
-        override fun draw(b: BoundingBox, z: Byte, canvas: Canvas, tl: Point, r: Rotation) {
-            val c = AndroidGraphicFactory.getCanvas(canvas); val on = OnlineMap.online.value; val zoom = Tiles.zoomFor(z.toInt())
-            val size = MercatorProjection.getMapSize(z, displayModel.tileSize).toDouble() / (1 shl zoom)
-            val want = LinkedHashMap<Tile, Boolean>(); val maybe = LinkedHashMap<Tile, Boolean>(); var any = false; var open = false; var mine = false
-            for (t in Tiles.visible(zoom, tl.x, tl.y, canvas.width, canvas.height, size)) {
-                val covered = boxes.any { t.south >= it.minLatitude && t.north <= it.maxLatitude && t.west >= it.minLongitude && t.east <= it.maxLongitude }
-                // Close up, the downloaded map is sharper than enlarged pictures.
-                if (covered && (ownFirst || !on || z > Tiles.SHARPEST)) { open = true; mine = true; continue }
-                val x = (t.x * size - tl.x).toFloat(); val y = (t.y * size - tl.y).toFloat(); val to = RectF(x, y, x + size.toFloat(), y + size.toFloat())
+        private val near = soft(0.7f, 0.88f); /** The overview pictures are the most colourful ones. */ private val far = soft(0.55f, 0.7f)
+        private var parts: List<Triple<Bitmap, Rect?, RectF>> = emptyList()
+        private val choice = MapChoice(); private val look = Runnable { requestRedraw() }
+        /** What the maps underneath go by. */
+        @Volatile var showing = MapChoice.Show.OWN; @Volatile var needsBase = true
+        private fun area(b: BoundingBox) = Area(b.minLatitude, b.minLongitude, b.maxLatitude, b.maxLongitude)
+        fun covers(lat: Double, lon: Double) = maps.any { it.covers(lat, lon) }
+        /** How much of the screen your own maps fill. Worked out once for each round of drawing. */
+        @Volatile var share = 0.0
+
+        /** Runs before any map is drawn, so all of them follow the same choice. */
+        fun choose(b: BoundingBox, z: Byte, canvas: Canvas, tl: Point) {
+            val on = OnlineMap.online.value; val zoom = Tiles.zoomFor(z.toInt()); val middle = b.centerPoint.let { covers(it.latitude, it.longitude) }
+            val share = MapChoice.share(area(b), ::covers).also { share = it }; val size = MercatorProjection.getMapSize(z, displayModel.tileSize).toDouble() / (1 shl zoom)
+            val want = LinkedHashMap<Tile, Boolean>(); val maybe = LinkedHashMap<Tile, Boolean>(); val found = ArrayList<Triple<Bitmap, Rect?, RectF>>(); var full = true
+            // Your own map alone is enough: then nothing is fetched at all.
+            if (share < 0.999 || (!ownFirst && on && z <= Tiles.SHARPEST)) for (t in Tiles.visible(zoom, tl.x, tl.y, canvas.width, canvas.height, size)) {
+                val x = (t.x * size - tl.x).toFloat(); val y = (t.y * size - tl.y).toFloat(); val e = size.toFloat(); val to = RectF(x, y, x + e, y + e)
                 val own = OnlineMap.ready(t)
-                if (own != null) { c.drawBitmap(own, null, to, paint); any = true; continue }
+                if (own != null) { found.add(Triple(own, null, to)); continue }
                 want[t] = on
-                if (covered) { open = true; continue }
-                // Until it arrives, enlarge a wider square seen earlier.
+                // Until it arrives, use what you saw just before: four smaller squares after zooming out, or part of a wider one.
+                val small = if (Tiles.alike(t.z, t.z + 1)) t.children.map { OnlineMap.ready(it) } else emptyList()
+                if (small.isNotEmpty() && small.all { it != null }) { small.forEachIndexed { i, s -> val sx = x + (i % 2) * e / 2; val sy = y + (i / 2) * e / 2; found.add(Triple(s!!, null, RectF(sx, sy, sx + e / 2, sy + e / 2))) }; continue }
                 var p = t; var n = 1; var filled = false
-                while (n <= 4 && p.z > 0) {
+                while (n <= 3 && p.z > 0 && Tiles.alike(t.z, p.z - 1)) {
                     p = p.parent; val wide = OnlineMap.ready(p)
                     if (wide != null) {
                         val part = wide.width shr n; val sx = (t.x and ((1 shl n) - 1)) * part; val sy = (t.y and ((1 shl n) - 1)) * part
-                        c.drawBitmap(wide, Rect(sx, sy, sx + part, sy + part), to, paint); any = true; filled = true; break
+                        found.add(Triple(wide, Rect(sx, sy, sx + part, sy + part), to)); filled = true; break
                     }
                     maybe[p] = false; n++
                 }
-                if (!filled) open = true
-            }
-            maybe.forEach { (t, f) -> want.putIfAbsent(t, f) }
-            OnlineMap.want(want); webShown.value = any; hole(open, on, mine)
+                if (!filled) full = false
+            } else full = false
+            maybe.forEach { (t, f) -> want.putIfAbsent(t, f) }; OnlineMap.want(want)
+            val now = SystemClock.elapsedRealtime()
+            showing = choice.pick(share, middle, on, ownFirst, z > Tiles.SHARPEST, full, now)
+            main.removeCallbacks(look); if (choice.checkAt > 0) main.postDelayed(look, choice.checkAt - now + 50)
+            val web = showing == MapChoice.Show.ONLINE
+            parts = if (web) found else emptyList(); needsBase = !web || !full; webShown.value = parts.isNotEmpty()
+        }
+        override fun draw(b: BoundingBox, z: Byte, canvas: Canvas, tl: Point, r: Rotation) {
+            val c = AndroidGraphicFactory.getCanvas(canvas); val paint = if (Tiles.alike(Tiles.zoomFor(z.toInt()), 0)) far else near; parts.forEach { (p, from, to) -> c.drawBitmap(p, from, to, paint) }
         }
     }
+
+    private inner class First : Layer() { override fun draw(b: BoundingBox, z: Byte, canvas: Canvas, tl: Point, r: Rotation) = web.choose(b, z, canvas, tl) }
 
     private abstract inner class Dots : Layer() {
         fun pixel(lat: Double, lon: Double, z: Byte, tl: Point): Pair<Float, Float> {
@@ -314,7 +324,8 @@ class MapSurface(private val ctx: Context) {
     private inner class Camps : Dots() {
         @Volatile var index: SpotIndex? = null; @Volatile var kinds: Set<SpotKind> = emptySet()
         private var found: Found? = null
-        fun from(k: SpotKind) = if (k == SpotKind.BIVOUAC) 8 else 11
+        /** Zoomed out, thousands of dots would hide the map. */
+        fun from(k: SpotKind) = if (k == SpotKind.BIVOUAC) 10 else 12
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1 }
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; style = Paint.Style.STROKE; strokeWidth = 1.5f * dp }
         private val shapes = SpotKind.entries.associateWith { shape(it) }
@@ -338,7 +349,7 @@ class MapSurface(private val ctx: Context) {
                 if (!b.contains(s.point.lat, s.point.lon)) continue
                 val (x, y) = pixel(s.point.lat, s.point.lon, z, tl)
                 fill.color = when (s.kind) { SpotKind.BIVOUAC -> 0xFF1B7F3B.toInt(); SpotKind.SHELTER -> 0xFF00798C.toInt(); SpotKind.HUT -> 0xFF8A4B14.toInt() }
-                if (z < 11) { c.drawCircle(x, y, 4 * dp, fill); c.drawCircle(x, y, 4 * dp, ring) }
+                if (z < 12) { c.drawCircle(x, y, 4 * dp, fill); c.drawCircle(x, y, 4 * dp, ring) }
                 else { c.drawCircle(x, y, 11 * dp, fill); c.drawCircle(x, y, 11 * dp, ring); c.save(); c.translate(x, y); c.drawPath(shapes.getValue(s.kind), white); c.restore() }
             }
         }
@@ -349,12 +360,12 @@ class MapSurface(private val ctx: Context) {
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3A4A43.toInt(); textSize = 13 * dp; textAlign = Paint.Align.CENTER; isFakeBoldText = true }
         private val halo = Paint(text).apply { color = -1; style = Paint.Style.STROKE; strokeWidth = 3 * dp }
         override fun draw(b: BoundingBox, z: Byte, canvas: Canvas, tl: Point, r: Rotation) {
-            val mid = b.centerPoint; val own = web.boxes.any { it.contains(mid) }; if (own != detailShown.value) { detailShown.value = own; main.post { limitZoom() } }
+            val mid = b.centerPoint; val own = web.covers(mid.latitude, mid.longitude); if (own != detailShown.value) { detailShown.value = own; main.post { limitZoom() } }
             if (z > 7 || webShown.value) return
             val c = AndroidGraphicFactory.getCanvas(canvas); val used = ArrayList<RectF>()
             for (l in Outdoors.laws.all) {
                 // A downloaded map writes its own country names.
-                if (!b.contains(l.at.lat, l.at.lon) || web.boxes.any { it.contains(l.at.lat, l.at.lon) }) continue
+                if (!b.contains(l.at.lat, l.at.lon) || web.covers(l.at.lat, l.at.lon)) continue
                 val (x, y) = pixel(l.at.lat, l.at.lon, z, tl); val w = text.measureText(l.name) / 2; val box = RectF(x - w, y - 14 * dp, x + w, y + 4 * dp)
                 if (used.any { RectF.intersects(it, box) }) continue
                 used.add(box); c.drawText(l.name, x, y, halo); c.drawText(l.name, x, y, text)

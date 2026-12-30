@@ -4,7 +4,7 @@
 |---|---|---|
 | Map data, `spots.bin` (bivouacs, shelters, huts) | © OpenStreetMap contributors | ODbL 1.0 |
 | Downloaded maps (not in this repository) | OpenAndroMaps | See openandromaps.org/en/license |
-| `Elevate.zip` map style, unmodified | Tobias Kühn, OpenAndroMaps | CC BY-NC-SA 4.0 (non-commercial), see `read_me_elevate.txt` in the zip |
+| `style.zip` map style, changed for this app (routes and signs). The original is `tools/Elevate-5.7.zip` | Based on Elevate by Tobias Kühn, OpenAndroMaps | CC BY-NC-SA 4.0 (non-commercial), see `CHANGES.txt` and `read_me_elevate.txt` in the zip |
 | Online map (loaded on demand) | © OpenTopoMap, SRTM | CC BY-SA 3.0 |
 | Relief height data (loaded on demand) | Terrain Tiles by Mapzen on AWS: SRTM, GMTED2010 and 3DEP (U.S. Geological Survey), ETOPO1 (NOAA), EU-DEM (Copernicus, European Union), ArcticDEM (DigitalGlobe, NSF), © offene Daten Österreichs, © Kartverket, © Environment Agency, © Commonwealth of Australia (Geoscience Australia), INEGI, LINZ (Crown copyright), Open Government Licence – Canada | Open data, with attribution. See github.com/tilezen/joerd/blob/master/docs/attribution.md |
 | Contours in the downloaded maps | Viewfinderpanoramas, Sonny | See OpenAndroMaps |

@@ -100,7 +100,7 @@ fun Toggle(title: String, detail: String?, on: Boolean, set: (Boolean) -> Unit) 
 fun <T> Choices(all: List<T>, now: T, label: (T) -> String, set: (T) -> Unit) = FlowRow(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { all.forEach { FilterChip(it == now, { set(it) }, { Text(label(it)) }) } }
 @Composable
 fun Legend() = Column {
-    listOf(Trail to "Orange: easy hiking, T1", Color(0xFF6F8BFF) to "Blue: mountain hiking, T2", Danger to "Red: demanding, T3. Needs a sure foot.", Paper to "Black, or white on a dark map: alpine, T4 to T6. Climbing skills needed.", Color(0xFFB98A4A) to "Brown or grey: no difficulty known").forEach { (c, t) ->
+    listOf(Color(0xFF4CAF61) to "Green: marked hiking route, such as a GR trail. The same at every zoom level.", Trail to "Orange: easy hiking, T1", Color(0xFF6F8BFF) to "Blue: mountain hiking, T2", Danger to "Red: demanding, T3. Needs a sure foot.", Paper to "Black, or white on a dark map: alpine, T4 to T6. Climbing skills needed.", Color(0xFFB98A4A) to "Brown or grey: no difficulty known").forEach { (c, t) ->
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Surface(Modifier.size(28.dp, 5.dp), color = c, shape = MaterialTheme.shapes.small) {}; Spacer(Modifier.width(12.dp)); Text(t) }
     }
 }

@@ -178,7 +178,7 @@ fun MapsScreen() {
                     }
                 }
             }
-            item { Text("Maps by OpenAndroMaps, from OpenStreetMap contributors. Style: Elevate by Tobias Kühn. Details are in Settings.", color = Muted, style = MaterialTheme.typography.bodySmall) }
+            item { Text("Maps by OpenAndroMaps, from OpenStreetMap contributors. Style based on Elevate by Tobias Kühn. Details are in Settings.", color = Muted, style = MaterialTheme.typography.bodySmall) }
         }
     }
     removeTrail?.let { t -> Confirm("Delete this trail data?", "You can still follow saved routes, but not plan new ones here offline.", "Delete", { removeTrail = null }) { Maps.deleteTrails(t) } }

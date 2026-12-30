@@ -44,7 +44,9 @@ object Relief {
     fun init(c: Context) { val base = c.getExternalFilesDir(null) ?: c.filesDir; dir = File(base, "relief").apply { mkdirs() }; part = File(base, "relief.part") }
     private fun have() = dir.listFiles().orEmpty().filter { it.extension == "hgt" && it.length() == Hills.BYTES }.map { it.nameWithoutExtension }.toSet()
     fun scan() { ready.value = have() }
-    fun of(m: InstalledMap) = Hills.cells(m.box.minLatitude, m.box.minLongitude, m.box.maxLatitude, m.box.maxLongitude).let { all -> if (all.size <= PER_MAP) all else Hills.nearestFirst(all, looking() ?: m.middle).take(PER_MAP) }
+    /** Leaves out squares where the map is empty. */
+    private fun used(m: InstalledMap, cell: String) = Hills.corner(cell).let { c -> (0..10).any { i -> (0..10).any { j -> m.covers(c.lat + i * 0.099, c.lon + j * 0.099) } } }
+    fun of(m: InstalledMap) = Hills.cells(m.box.minLatitude, m.box.minLongitude, m.box.maxLatitude, m.box.maxLongitude).filter { used(m, it) }.let { all -> if (all.size <= PER_MAP) all else Hills.nearestFirst(all, looking() ?: m.middle).take(PER_MAP) }
     private val InstalledMap.middle get() = GeoPoint(box.centerPoint.latitude, box.centerPoint.longitude)
     private fun looking() = Prefs.lastView?.let { GeoPoint(it.first, it.second) }
 

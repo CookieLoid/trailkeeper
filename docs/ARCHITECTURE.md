@@ -23,7 +23,9 @@ Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fi
 - **`Session`** runs on the GPS thread and holds the recording and the route. The screens only read its state.
 - **`TrekService`** exists only while you record or follow a route. After a crash, Android restarts it and `Session` reads the track file back.
 - **`ScreenWatcher`** decides whether you are looking. That controls brightness, the screen's GPS demand, the compass and map drawing.
-- **`MapSurface`** draws, from bottom to top: world outline, downloaded map, online map, country names, places to sleep, route, track, plan, you.
+- **`MapChoice`** picks one source for the whole screen: your own maps when they fill it, otherwise the online map. Never both side by side. Your own map
+  comes back when online squares stay away for four seconds.
+- **`MapSurface`** draws, from bottom to top: world outline, downloaded map or online map, country names, places to sleep, route, track, plan, you.
 - **`MainActivity`** has five tabs (Map, Routes, Prepare, Guide, SOS) and a stack of pages on top (`Over`). Pages get everything through `LocalGo`.
 
 ## Where things sit, and why
@@ -47,20 +49,23 @@ Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fi
 ## Decisions worth keeping
 
 - OpenTopoMap runs on volunteer servers. Only squares on screen are fetched. Never add bulk downloading, and keep the credit visible.
-- Online pictures end at zoom 17 and get blurry beyond it. So a downloaded map wins wherever it reaches (`ownFirst`), and elsewhere you cannot zoom in further than `Tiles.SHARPEST`.
+- Online pictures end at zoom 17 and get blurry beyond it. So a downloaded map wins when it fills the screen (`ownFirst`), and elsewhere you cannot zoom in further than `Tiles.SHARPEST`.
+- A country map is empty in part of its rectangle. `MapCoverage` reads from the file's index where it really has something, also for the route check.
 - The dark map has no relief: swapping light and dark would turn valleys into ridges. Both looks keep their own drawn squares.
 - `PlanEditor` holds every change to a drawn route as a pure function. It only works out the stretches that change, and a failure leaves the old plan alone.
 - A guide page starts with a few short lines (`KEYS`). The rest folds open, but emergency pages never hide a step.
 - The proximity sensor alone never dims the screen while you use the phone, as a hand can cover it. The rules are in `ScreenAttention`.
 - `app/libs/brouter-1.7.11-core.jar` is the official BRouter 1.7.11 jar with only the routing classes. The profile and `lookups.dat` must come from the same release.
 - BRouter can use a path above the chosen difficulty when there is no other way, so `Routing.grade` checks every result.
-- `Elevate.zip` must stay unmodified, and maps and theme may not be sold (licence).
+- `style.zip` is made from `tools/Elevate-5.7.zip` by `tools/build_style.py`: marked routes get one colour that thins as you zoom out. Do not edit it by hand.
+  Maps and style may not be sold (CC BY-NC-SA).
 - Safety facts live in `tools/build_guide.py` with their sources. No source, no fact. In `laws.json`, never raise `confidence` without an official source.
 - `signing/` is never committed. Losing that key means users must uninstall to update.
 
 ## Tests
 
 The routing tests on real trails need real data and are skipped without it: download `E5_N45.rd5` (about 250 MB) from https://brouter.de/brouter/segments4/ and
-set `TREK_SEGMENTS` to its folder. The relief test needs `N45E006.hgt.gz` (17 MB) from https://s3.amazonaws.com/elevation-tiles-prod/skadi/N45/ in the folder `TREK_DEM`.
+set `TREK_SEGMENTS` to its folder. The relief test needs `N45E006.hgt.gz` (17 MB) from https://s3.amazonaws.com/elevation-tiles-prod/skadi/N45/ in the folder `TREK_DEM`. The coverage test needs the unpacked
+`Belgium_oam.osm.map` in the folder `TREK_MAPS`.
 
 Not proven yet on real phones: battery life, GPS under trees, proximity sensors, the face check and how each brand limits background apps.

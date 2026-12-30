@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import app.trailkeeper.core.GeoPoint
 import app.trailkeeper.core.MapCatalog
+import app.trailkeeper.core.MapCoverage
 import app.trailkeeper.core.MapEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,10 @@ import java.util.zip.ZipInputStream
 data class InstalledMap(val file: File, val box: BoundingBox) {
     val title get() = file.nameWithoutExtension.replace('_', ' ').replace('-', ' ')
     val bytes = file.length()
-    fun covers(p: GeoPoint) = box.contains(p.lat, p.lon)
+    private val real = MapCoverage.read(file)
+    /** True where this map has something to show, not just anywhere in its rectangle. */
+    fun covers(p: GeoPoint) = covers(p.lat, p.lon)
+    fun covers(lat: Double, lon: Double) = box.contains(lat, lon) && real?.has(lat, lon) != false
 }
 
 sealed interface Job {

@@ -15,4 +15,8 @@ class TilesTest {
         assertEquals(setOf(Tile(1, 0, 0), Tile(1, 0, 1), Tile(1, 1, 0), Tile(1, 1, 1)), Tiles.visible(1, -200.0, -200.0, 5000, 5000, 300.0).toSet())
     }
     @Test fun `never zooms past what the server has`() { assertEquals(13, Tiles.zoomFor(12)); assertEquals(17, Tiles.zoomFor(20)) }
+    @org.junit.Test fun `loading squares only borrow from the same kind of map`() {
+        org.junit.Assert.assertTrue(Tiles.alike(12, 11)); org.junit.Assert.assertTrue(Tiles.alike(10, 7)); org.junit.Assert.assertFalse(Tiles.alike(11, 10)); org.junit.Assert.assertFalse(Tiles.alike(10, 11))
+        val t = Tile(5, 9, 14); org.junit.Assert.assertTrue(t.children.all { it.parent == t }); org.junit.Assert.assertEquals(4, t.children.toSet().size)
+    }
 }
