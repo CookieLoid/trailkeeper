@@ -8,7 +8,8 @@ data class Area(val south: Double, val west: Double, val north: Double, val east
  * Your own map is the safety net: it comes back when the online map does not arrive.
  */
 class MapChoice {
-    enum class Show { OWN, ONLINE }
+    /** The overview is for zoomed out, and never mixed with the others. */
+    enum class Show { OWN, ONLINE, OVERVIEW }
     private var now = Show.OWN; private var lastFull = 0L; private var gaveUp = false
     /** When to look again, because an online map that stays incomplete makes way for your own. */
     var checkAt = 0L; private set
@@ -27,6 +28,8 @@ class MapChoice {
             // Without internet, squares seen before only help where your own map does not reach.
             !online -> if (!middle && full) Show.ONLINE else Show.OWN
             full -> Show.ONLINE
+            // You look outside your own maps. A strip of them at the edge would not help, so the overview waits with you.
+            !middle -> Show.ONLINE
             gaveUp -> Show.OWN
             // New squares usually come within a second. Until then keep what you see, but never start with a small patch of map.
             now == Show.OWN && share > 0.5 -> Show.OWN

@@ -33,6 +33,7 @@ import app.trailkeeper.data.Outdoors
 import app.trailkeeper.data.Planner
 import app.trailkeeper.data.Prefs
 import app.trailkeeper.data.Relief
+import app.trailkeeper.data.Slopes
 import app.trailkeeper.data.Store
 import app.trailkeeper.power.ScreenWatcher
 import app.trailkeeper.track.LocationEngine
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
         // Carry on with a trek that was running when the app was last closed or killed.
         LocationEngine.handler.post { if (Session.state.value.active) runCatching { ContextCompat.startForegroundService(this, Intent(this, TrekService::class.java)) } }
     }
-    override fun onStop() { watcher.stop(); OnlineMap.stop(); Relief.stop(); Session.appVisible(false); if (surface.isInitialized()) surface.value.save(); super.onStop() }
+    override fun onStop() { watcher.stop(); OnlineMap.stop(); Relief.stop(); Slopes.stop(); Session.appVisible(false); if (surface.isInitialized()) surface.value.save(); super.onStop() }
     override fun onDestroy() { if (surface.isInitialized()) surface.value.destroy(); super.onDestroy() }
 
     /** The touch that wakes the screen only wakes it. It never presses a button underneath. */

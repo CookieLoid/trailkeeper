@@ -80,6 +80,11 @@ class PlanEditorHillsTest {
         val s = small(square { r, c -> r - c / 2 - 200 }); assertEquals(Hills.BYTES, s.size.toLong())
         for ((r, c) in listOf(0 to 0, 0 to 1800, 1800 to 0, 1800 to 1800, 900 to 900, 1 to 1, 1799 to 1799, 2 to 1500)) assertEquals("$r $c", (2 * r - c - 200).toDouble(), s.h(r, c).toDouble(), 1.0)
     }
+    @Test fun `slopes facing away from the light are darker, and the sea stays plain`() {
+        fun one(alpha: Int, east: Int, north: Int, up: Int) = intArrayOf((alpha shl 24) or (128 + east shl 16) or (128 + north shl 8) or 128 + up).also { Hills.shade(it) }[0].let { assertEquals(255, it ushr 24); it and 255 }
+        val flat = one(200, 0, 0, 127); assertTrue("$flat", flat >= 254); assertTrue(one(200, -60, 60, 95) == 255) // towards the light
+        val away = one(200, 60, -60, 95); assertTrue("$away", away in 150..200); assertTrue(one(200, 60, 60, 95) in away + 1..254); assertEquals(255, one(240, 60, -60, 95))
+    }
     @Test fun `half a download is refused`() { val b = square { _, _ -> 5 }; assertThrows(EOFException::class.java) { small(b.copyOf(b.size / 2)) }; assertThrows(IllegalStateException::class.java) { small(b + 1) } }
     @Test fun `neighbouring squares meet without a seam`() {
         val f = { x: Int, y: Int -> (300 * Math.sin(x / 40.0) * Math.cos(y / 55.0)).toInt() }

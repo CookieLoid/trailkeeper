@@ -48,6 +48,9 @@ with zipfile.ZipFile(src) as z:
     # The ground keeps its colour too. Elevate turns conifer forest blue at level 14. Fields are only in the map data from level 13, so they stay faint.
     x = cut(x, '<rule e="way" k="natural|landuse" v="forest|wood" closed="yes">', '<rule e="way" k="natural|landuse" v="forest|wood" closed="yes" zoom-min="8"><area fill="#A5CBA5" /><line stroke="#A5CBA5" stroke-width="0.2" /></rule>')
     for field in ('E6FFDB', 'F5FFDB'): assert x.count('#BB' + field) == 1; x = x.replace('#BB' + field, '#60' + field)
+    # Loud colours make the trails hard to find. Roads, water and forest step back, and are the same as on the overview.
+    for old, new in {'FF4D00': 'E9A07C', 'FF7700': 'EDB48C', 'FF9500': 'F0C595', 'F2CC00': 'F1DDA0', 'FFDF33': 'F4E3AE', 'F7DE4B': 'F5E9C4', 'FFEC8B': 'F7EDCF', 'FFFF88': 'FFF6DE', 'B3DDFF': 'C9E2F2', 'A5CBA5': 'C3DBC0'}.items():
+        assert old in x, old; x = x.replace(old, new)
     # Every pharmacy, doctor and defibrillator of a city hides the map from further away. Hospitals, emergency phones and rescue points stay.
     a = x.index('<rule cat="emergency" e="any" k="*" v="*" zoom-min="9">'); end = block(x, a); town = x[a:end]
     for v in ('pharmacy', 'doctors', 'clinic', 'defibrillator'): town = re.sub(rf'(v="[^"]*{v}[^"]*" zoom-min=")1[45]"', r'\g<1>16"', town)

@@ -19,10 +19,11 @@ class MapChoiceTest {
     @Test fun `near its edge everything switches together, once the online map is complete`() {
         val c = MapChoice(); c.at(1.0, false); assertEquals(OWN, c.at(0.8, false)); assertEquals(OWN, c.at(0.8, false, wait = 9000)); assertEquals(ONLINE, c.at(0.8, true)); assertEquals(OWN, c.at(1.0, true))
     }
-    @Test fun `zoomed out it never starts with a small patch, but does not wait for ever`() {
-        val c = MapChoice(); assertEquals(ONLINE, c.at(0.1, false)); assertEquals(t + MapChoice.PATIENCE_MS, c.checkAt); assertEquals(ONLINE, c.at(0.1, false, wait = 2000))
-        assertEquals(OWN, c.at(0.1, false, wait = 2500)); assertEquals(OWN, c.at(0.1, false, wait = 100)); assertEquals(ONLINE, c.at(0.1, true)); assertEquals(ONLINE, c.at(0.1, false, wait = 1000))
+    @Test fun `where you are on your own map, it does not wait for ever`() {
+        val c = MapChoice(); assertEquals(ONLINE, c.at(0.4, false, middle = true)); assertEquals(t + MapChoice.PATIENCE_MS, c.checkAt); assertEquals(ONLINE, c.at(0.4, false, middle = true, wait = 2000))
+        assertEquals(OWN, c.at(0.4, false, middle = true, wait = 2500)); assertEquals(OWN, c.at(0.4, false, middle = true, wait = 100)); assertEquals(ONLINE, c.at(0.4, true, middle = true)); assertEquals(ONLINE, c.at(0.4, false, middle = true, wait = 1000))
     }
+    @Test fun `a strip of your own map never shows up while you look somewhere else`() { val c = MapChoice(); c.at(1.0, false); for (i in 1..9) assertEquals(ONLINE, c.at(0.3, false, middle = false, wait = 2000)) }
     @Test fun `without internet your own map wins`() {
         val c = MapChoice(); c.at(0.6, true); assertEquals(OWN, c.at(0.6, true, online = false)); assertEquals(OWN, c.at(0.1, false, online = false, middle = false)); assertEquals(ONLINE, c.at(0.1, true, online = false, middle = false)); assertEquals(ONLINE, c.at(0.0, false, online = false))
     }
@@ -47,6 +48,18 @@ class MapChoiceTest {
         val f = System.getenv("TREK_MAPS")?.let { File(it, "Belgium_oam.osm.map") }; org.junit.Assume.assumeTrue(f != null && f.exists()); val m = MapCoverage.read(f!!)!!
         for ((la, lo) in listOf(51.05 to 3.72, 50.85 to 4.35, 50.25 to 5.35, 51.23 to 2.92, 49.69 to 5.82, 51.48 to 4.76, 50.5 to 6.25, 51.4 to 2.5)) assertTrue("$la $lo", m.has(la, lo))
         for ((la, lo) in listOf(49.6 to 2.5, 50.0 to 3.0, 49.5 to 4.0, 52.0 to 4.0)) assertFalse("$la $lo", m.has(la, lo))
+        // Drawing goes by rectangles, which must say the same as the squares.
+        val r = java.util.Random(1); repeat(3000) { val la = 49.42 + r.nextDouble() * 2.15; val lo = 2.12 + r.nextDouble() * 4.45; assertEquals("$la $lo", m.has(la, lo), m.areas.any { la > it.south && la <= it.north && lo >= it.west && lo < it.east }) }
+        assertTrue("${m.areas.size}", m.areas.size < 600)
+    }
+
+    @Test fun `overview has the world in it`() {
+        val o = Overview(File("src/main/assets/overview.bin").readBytes()); val far = o.shapes(3).sumOf { it.points.size }; val near = o.shapes(9).sumOf { it.points.size }; assertTrue("$far $near", far * 5 < near)
+        assertTrue(o.countries.size > 180); assertTrue(o.countries.any { it.name == "Belgium" }); assertEquals(o.countries.size, o.countries.map { it.name }.toSet().size)
+        val b = o.towns.first { it.name == "Brussels" }; assertTrue(b.capital); assertEquals((4.35 + 180) / 360, b.x.toDouble(), 0.0003); assertEquals(0.3354, b.y.toDouble(), 0.0005)
+        for (z in 2..9) o.shapes(z).forEach { s -> assertTrue(s.left >= 0 && s.right <= 1.0001f && s.top >= 0 && s.bottom <= 1.0001f && s.points.size >= 4) }
+        assertTrue(o.shapes(9).any { it.kind == Overview.Kind.MAIN && it.touches(0.5120, 0.3350, 0.5123, 0.3356) }) // the roads around Brussels
+        assertTrue(Overview.shows(6f, 6)); assertFalse(Overview.shows(9f, 6))
     }
 
     /** Marked routes: one colour at every zoom level, never thicker when you zoom out, and none on the overview. */

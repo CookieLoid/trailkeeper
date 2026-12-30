@@ -23,9 +23,10 @@ Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fi
 - **`Session`** runs on the GPS thread and holds the recording and the route. The screens only read its state.
 - **`TrekService`** exists only while you record or follow a route. After a crash, Android restarts it and `Session` reads the track file back.
 - **`ScreenWatcher`** decides whether you are looking. That controls brightness, the screen's GPS demand, the compass and map drawing.
-- **`MapChoice`** picks one source for the whole screen: your own maps when they fill it, otherwise the online map. Never both side by side. Your own map
+- **`Overview`** is the only map up to zoom 9: soft hills, borders, main roads and towns, all inside the app. No online squares and no downloaded map there.
+- **`MapChoice`** picks one source for the whole screen closer in: your own maps when they fill it, otherwise the online map. Never both side by side. Your own map
   comes back when online squares stay away for four seconds.
-- **`MapSurface`** draws, from bottom to top: world outline, downloaded map or online map, country names, places to sleep, route, track, plan, you.
+- **`MapSurface`** draws, from bottom to top: world outline, overview, downloaded map or online map, country names, places to sleep, route, track, plan, you.
 - **`MainActivity`** has five tabs (Map, Routes, Prepare, Guide, SOS) and a stack of pages on top (`Over`). Pages get everything through `LocalGo`.
 
 ## Where things sit, and why
@@ -50,6 +51,13 @@ Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fi
 
 - OpenTopoMap runs on volunteer servers. Only squares on screen are fetched. Never add bulk downloading, and keep the credit visible.
 - Online pictures end at zoom 17 and get blurry beyond it. So a downloaded map wins when it fills the screen (`ownFirst`), and elsewhere you cannot zoom in further than `Tiles.SHARPEST`.
+- Speed of your own maps: `OwnMaps` reads one map per square where it can, `DiskTiles` shows a square before storing it (as JPEG, up to 1,500), relief is worked out once
+  for all levels, and the zoom levels next to yours are made ready while the map rests (on a trek only the one above). New maps or relief only throw away the squares they
+  change (`Drawn`). To measure: `adb shell setprop log.tag.TrailkeeperMap VERBOSE`.
+- After a zoom, online squares appear together once they are all there. On a slow connection they show one by one after four seconds.
+- The hills in the app (`relief/`) are too coarse from zoom 7 on. There `Slopes` fetches sharp ones for the screen, under the same rules as the online map, and keeps them.
+  Without them, zoom 8 and 9 show no hills at all: a grey blur is worse than nothing.
+- `overview.bin` and `relief/` are made by `tools/build_overview.py` from Natural Earth. The colours of the overview, `world.xml` and `style.zip` belong together.
 - A country map is empty in part of its rectangle. `MapCoverage` reads from the file's index where it really has something, also for the route check.
 - The dark map has no relief: swapping light and dark would turn valleys into ridges. Both looks keep their own drawn squares.
 - `PlanEditor` holds every change to a drawn route as a pure function. It only works out the stretches that change, and a failure leaves the old plan alone.

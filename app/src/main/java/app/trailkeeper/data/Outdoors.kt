@@ -5,6 +5,7 @@ import app.trailkeeper.core.CampLaw
 import app.trailkeeper.core.GeoPoint
 import app.trailkeeper.core.Guide
 import app.trailkeeper.core.Laws
+import app.trailkeeper.core.Overview
 import app.trailkeeper.core.SpotIndex
 import app.trailkeeper.core.SpotKind
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,8 @@ object Outdoors {
     private fun text(name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
     val laws: Laws by lazy { Laws(text("laws.json")) }
     val guide: Guide by lazy { Guide(text("guide.json")) }
+    /** Read in the background, together with the world map. */
+    val overview: Overview by lazy { Overview(ctx.assets.open("overview.bin").use { it.readBytes() }) }
     /** The map engine needs a real file, so it is copied out of the app once. */
     val world: File by lazy {
         val f = File(ctx.filesDir, "world.map"); val size = ctx.assets.openFd("world.map").use { it.length }

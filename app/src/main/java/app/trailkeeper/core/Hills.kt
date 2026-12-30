@@ -27,6 +27,22 @@ object Hills {
     fun nearestFirst(cells: Collection<String>, p: GeoPoint) = cells.sortedBy { c -> corner(c).let { distanceM(p, GeoPoint(it.lat + 0.5, it.lon + 0.5)) } }
 
     /**
+     * Turns slope directions into soft shading, in place. Red points east, green north and blue up. The light comes from the north-west.
+     * Seen from further away slopes average out, so zoom [z] makes up for that and every level looks equally strong.
+     * Transparency holds the height, and everything from 239 up is sea level or lower. The sea floor should not show.
+     */
+    fun shade(p: IntArray, z: Int = 9) {
+        val strength = when { z <= 7 -> 360; z == 8 -> 275; else -> 210 }
+        for (i in p.indices) {
+            val c = p[i]; val v = if (c ushr 24 >= 239) 255 else {
+                val light = (-0.5f * ((c shr 16 and 255) - 128) + 0.5f * ((c shr 8 and 255) - 128) + 0.7071f * ((c and 255) - 128)) / 127f
+                (255 - (0.7f - light) * strength).toInt().coerceIn(150, 255)
+            }
+            p[i] = (255 shl 24) or (v shl 16) or (v shl 8) or v
+        }
+    }
+
+    /**
      * Reads a full square and writes the smaller one, softened a little so noise does not show as grain.
      * Edges only use their own row or column, so neighbouring squares still meet without a seam.
      */

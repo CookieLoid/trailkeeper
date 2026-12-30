@@ -18,6 +18,20 @@ class MapCoverage private constructor(private val zoom: Int, private val x0: Int
         return x in 0 until w && y in 0 until h && !empty.get(y * w + x)
     }
 
+    /** The filled part as a few rectangles, to draw only that. */
+    val areas: List<Area> by lazy {
+        val out = ArrayList<Area>(); var open = emptyMap<Pair<Int, Int>, Int>() // a stretch of columns, and the row it started in
+        fun lon(x: Int) = (x0 + x) * 360.0 / (1 shl zoom) - 180
+        fun lat(y: Int) = Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(PI * (1 - 2.0 * (y0 + y) / (1 shl zoom)))))
+        for (y in 0..h) {
+            val now = HashMap<Pair<Int, Int>, Int>()
+            if (y < h) { var x = 0; while (x < w) { if (empty.get(y * w + x)) { x++; continue }; val a = x; while (x < w && !empty.get(y * w + x)) x++; (a to x).let { now[it] = open[it] ?: y } } }
+            for ((run, from) in open) if (run !in now) out.add(Area(lat(y), lon(run.first), lat(from), lon(run.second)))
+            open = now
+        }
+        out
+    }
+
     companion object {
         /** Empty squares still hold a few bytes. Real land, even wild land with only contour lines, needs much more. */
         private const val EMPTY_BYTES = 700

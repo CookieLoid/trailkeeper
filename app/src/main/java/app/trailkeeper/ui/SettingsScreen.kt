@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.trailkeeper.BuildConfig
 import app.trailkeeper.core.Experience
 import app.trailkeeper.core.Format
 import app.trailkeeper.core.Level
@@ -57,7 +58,7 @@ fun SettingsScreen(watcher: ScreenWatcher) {
             Head("Map")
             Card2 {
                 Title("Online map when connected"); Choices(OnlineUse.entries, o.onlineMap, { it.label }) { v -> Prefs.update { it.copy(onlineMap = v) } }
-                Text("Without internet, your downloaded maps take over by themselves. Areas you viewed online stay saved, up to 300 MB. OpenTopoMap can see which area you look at.", color = Muted)
+                Text("Without internet, your downloaded maps take over by themselves. Areas you viewed online stay saved, up to 300 MB. OpenTopoMap, and for mountains on the overview Amazon, can see which area you look at.", color = Muted)
                 if (o.onlineMap != OnlineUse.OFF) { Title("Where you also have a downloaded map", Modifier.padding(top = 8.dp)); Choices(listOf(true, false), o.ownFirst, { if (it) "Show my terrain map" else "Show OpenTopoMap" }) { v -> Prefs.update { it.copy(ownFirst = v) } } }
                 if (o.onlineMap == OnlineUse.ALWAYS) Toggle("Also while roaming", "Can be expensive outside your own country or the EU.", o.onlineRoaming) { v -> Prefs.update { it.copy(onlineRoaming = v) } }
                 bytes?.takeIf { it > 0 }?.let { b -> TextButton({ scope.launch { withContext(Dispatchers.IO) { OnlineMap.clear() }; bytes = 0 } }) { Text("Delete ${maxOf(1, b shr 20)} MB of saved online map") } }
@@ -113,8 +114,10 @@ fun SettingsScreen(watcher: ScreenWatcher) {
             }
             Head("About")
             Card2 {
-                Title("Credits")
-                Text("Map data, huts and bivouacs © OpenStreetMap contributors (ODbL). Maps by OpenAndroMaps. Online map: © OpenTopoMap (CC-BY-SA), with SRTM elevation. ${Relief.CREDIT} Contours from Viewfinderpanoramas and Sonny. Map style: based on Elevate by Tobias Kühn, with calmer routes (CC BY-NC-SA 4.0). Map engine and world map: mapsforge (LGPL). Route planning: BRouter (MIT) with its hiking profile by poutnikl. Weather data by Open-Meteo.com (CC BY 4.0).", color = Muted)
+                Title("Trailkeeper ${BuildConfig.VERSION_NAME}")
+                Text("This is the version on your phone.", color = Muted)
+                Title("Credits", Modifier.padding(top = 12.dp))
+                Text("Map data, huts and bivouacs © OpenStreetMap contributors (ODbL). Maps by OpenAndroMaps. Online map: © OpenTopoMap (CC-BY-SA), with SRTM elevation. ${Relief.CREDIT} Contours from Viewfinderpanoramas and Sonny. Map style: based on Elevate by Tobias Kühn, with calmer routes (CC BY-NC-SA 4.0). Map engine and world map: mapsforge (LGPL). Overview: made with Natural Earth (public domain). Route planning: BRouter (MIT) with its hiking profile by poutnikl. Weather data by Open-Meteo.com (CC BY 4.0).", color = Muted)
                 TextButton({ open(ctx, "https://www.openandromaps.org/en/license") }) { Text("Map and style licence") }
                 Text("Maps can be wrong or out of date. Carry a paper map and compass on serious routes.", color = Muted)
             }

@@ -9,6 +9,7 @@
 
 - **Offline hiking maps** of almost anywhere: shaded relief, contour lines, marked routes, trail difficulty T1 to T6, via ferratas, water
   and cliffs. Outside your own maps it shows OpenTopoMap when you have a connection.
+  Zoomed out, there is one calm world overview that always works offline.
 - **Route planning on the phone**, along real paths and up to the difficulty you choose. Add points in between, move or delete them. Or import a GPX file.
 - **Following a route**: distance, climb and arrival time left, a warning when you may finish in the dark, and a buzz when you leave the route.
 - **Recording** that survives crashes and an empty battery, with GPX export.
@@ -31,8 +32,8 @@ It works on phones without Google services. The app is in English, with metric o
 
 - Maps, trail data and rules can be wrong or out of date. A path without a grade is not a safe path.
 - The guide is a set of short summaries, not a course or medical advice. The camping rules are not legal advice.
-- Your position stays on the phone. The weather service gets it rounded to about 1 km, only when you ask for a forecast. OpenTopoMap can see which
-  area you look at while the online map is on, and Amazon's public height data which areas you have maps of. what3words is optional and needs your own key.
+- Your position stays on the phone. The weather service gets it rounded to about 1 km, only when you ask for a forecast. OpenTopoMap and
+  Amazon's public height data can see which area you look at while the online map is on, and Amazon also which areas you have maps of. what3words is optional and needs your own key.
 
 ## Build
 

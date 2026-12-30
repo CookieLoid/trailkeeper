@@ -9,6 +9,7 @@ import kotlin.math.sinh
 data class Tile(val z: Int, val x: Int, val y: Int) {
     val parent get() = Tile(z - 1, x shr 1, y shr 1)
     val children get() = listOf(Tile(z + 1, 2 * x, 2 * y), Tile(z + 1, 2 * x + 1, 2 * y), Tile(z + 1, 2 * x, 2 * y + 1), Tile(z + 1, 2 * x + 1, 2 * y + 1))
+    val area get() = Area(south, west, north, east)
     val west get() = x * 360.0 / (1 shl z) - 180
     val east get() = (x + 1) * 360.0 / (1 shl z) - 180
     val north get() = lat(y)

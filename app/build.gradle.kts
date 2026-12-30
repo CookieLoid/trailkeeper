@@ -20,8 +20,8 @@ android {
         applicationId = "app.trailkeeper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.6.1-alpha"
+        versionCode = 10
+        versionName = "0.6.4-alpha"
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("shared") {

@@ -4,6 +4,7 @@ import android.app.Application
 import app.trailkeeper.data.Maps
 import app.trailkeeper.data.Prefs
 import app.trailkeeper.data.Relief
+import app.trailkeeper.data.Slopes
 import app.trailkeeper.data.OnlineMap
 import app.trailkeeper.data.Outdoors
 import app.trailkeeper.data.Planner
@@ -17,6 +18,6 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         AndroidGraphicFactory.createInstance(this)
-        Prefs.init(this); Store.init(this); Relief.init(this); Maps.init(this); Outdoors.init(this); LocationEngine.init(this); Session.init(this); OnlineMap.init(this); Weather.init(this); Planner.init(this)
+        Prefs.init(this); Store.init(this); Relief.init(this); Slopes.init(this); Maps.init(this); Outdoors.init(this); LocationEngine.init(this); Session.init(this); OnlineMap.init(this); Weather.init(this); Planner.init(this)
     }
 }

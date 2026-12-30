@@ -3,6 +3,7 @@ package app.trailkeeper.data
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
+import app.trailkeeper.core.Area
 import app.trailkeeper.core.GeoPoint
 import app.trailkeeper.core.MapCatalog
 import app.trailkeeper.core.MapCoverage
@@ -26,6 +27,8 @@ data class InstalledMap(val file: File, val box: BoundingBox) {
     val title get() = file.nameWithoutExtension.replace('_', ' ').replace('-', ' ')
     val bytes = file.length()
     private val real = MapCoverage.read(file)
+    /** The filled part of the map as rectangles, inside its box. */
+    val areas: List<Area> by lazy { (real?.areas ?: listOf(Area(-90.0, -180.0, 90.0, 180.0))).map { Area(maxOf(it.south, box.minLatitude), maxOf(it.west, box.minLongitude), minOf(it.north, box.maxLatitude), minOf(it.east, box.maxLongitude)) } }
     /** True where this map has something to show, not just anywhere in its rectangle. */
     fun covers(p: GeoPoint) = covers(p.lat, p.lon)
     fun covers(lat: Double, lon: Double) = box.contains(lat, lon) && real?.has(lat, lon) != false
