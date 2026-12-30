@@ -17,6 +17,8 @@ data class Tile(val z: Int, val x: Int, val y: Int) {
 
 object Tiles {
     const val MAX_ZOOM = 17
+    /** The closest map zoom at which online pictures still look sharp. */
+    const val SHARPEST = MAX_ZOOM - 1
     /** Squares are 256 pixels, so a sharp phone screen needs those of one zoom level deeper. */
     fun zoomFor(mapZoom: Int) = (mapZoom + 1).coerceAtMost(MAX_ZOOM)
 

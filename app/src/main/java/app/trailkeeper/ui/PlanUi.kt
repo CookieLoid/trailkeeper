@@ -27,19 +27,28 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** [tight] keeps everything on a few lines, so there is map left to tap on. */
 @Composable
-fun PlanTop(p: PlanState) = Card2 {
+fun PlanTop(p: PlanState, tight: Boolean) = Card2 {
     val tips = Prefs.options.collectAsStateWithLifecycle().value.tips
     if (p.legs.isEmpty()) {
         Text("Plan a route", fontWeight = FontWeight.SemiBold)
-        Text(if (p.stops.isEmpty()) "Tap the map where you want to start." else "Now tap where you want to go. Add as many points as you like.", color = Muted)
-        if (tips || p.level == Level.ALPINE) Text("${p.level.label}: ${p.level.detail}", color = if (p.level == Level.ALPINE) Warn else Muted, modifier = Modifier.padding(top = 6.dp))
-    } else Row {
+        if (!tight && (tips || p.level == Level.ALPINE)) Text("${p.level.label}: ${p.level.detail}", color = if (p.level == Level.ALPINE) Warn else Muted, modifier = Modifier.padding(top = 6.dp))
+    } else if (tight) Text(listOfNotNull(Format.distance(p.lengthM), p.climbM?.let { "${Format.height(it)} up" }, Format.duration(Routing.withBreaks(p.timeMs))).joinToString(", "), fontWeight = FontWeight.SemiBold)
+    else Row {
         Stat("Distance", Format.distance(p.lengthM), Modifier.weight(1f))
         Stat("Climb", p.climbM?.let { Format.height(it) } ?: "–", Modifier.weight(1f))
         Stat("With breaks", Format.duration(Routing.withBreaks(p.timeMs)), Modifier.weight(1f))
     }
-    if (p.legs.isNotEmpty()) Text(Effort.of(p.timeMs).label, color = if (Effort.of(p.timeMs) == Effort.LONG) Warn else Muted, modifier = Modifier.padding(top = 4.dp))
+    if (p.legs.isNotEmpty() && !tight) Text(Effort.of(p.timeMs).label, color = if (Effort.of(p.timeMs) == Effort.LONG) Warn else Muted, modifier = Modifier.padding(top = 4.dp))
+    // Always says what a tap will do, as that is the whole trick of planning.
+    Text(when {
+        p.picked != null -> if (tight) "Tap where point ${p.picked + 1} should go." else "Point ${p.picked + 1}: tap the map where it should go, or delete it below."
+        p.stops.isEmpty() -> "Tap the map where you want to start."
+        p.legs.isEmpty() -> "Now tap where you want to go."
+        p.between -> if (tight) "Tap a place to pass through." else "Tap a place to pass through. Tap a numbered point to move or delete it."
+        else -> if (tight) "Tap to make the route longer." else "Tap to make the route longer. Tap a numbered point to move or delete it."
+    }, color = if (p.picked != null) Trail else Muted, modifier = Modifier.padding(top = 4.dp))
     if (p.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
     p.error?.let { Text(it, color = Warn, modifier = Modifier.padding(top = 8.dp)) }
     if (p.hardest > p.level.sac) Text(
@@ -72,18 +81,28 @@ private fun TrailData(tiles: List<String>) {
 }
 
 @Composable
-fun PlanBottom(p: PlanState, fix: Fix?) {
+fun PlanBottom(p: PlanState, fix: Fix?, tight: Boolean) {
     val go = LocalGo.current
     val scope = rememberCoroutineScope(); var naming by remember { mutableStateOf(false) }; var leave by remember { mutableStateOf(false) }; var name by remember { mutableStateOf("") }
     Card2 {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val add: @Composable () -> Unit = {
+            FilterChip(!p.between, { Planner.setBetween(false) }, { Text(if (tight) "At the end" else "Add at the end") }, leadingIcon = { Icon(Icons.Rounded.Flag, null, Modifier.size(18.dp)) })
+            FilterChip(p.between, { Planner.setBetween(true) }, { Text(if (tight) "In between" else "Add in between") }, leadingIcon = { Icon(Icons.Rounded.AddLocationAlt, null, Modifier.size(18.dp)) })
+        }
+        if (!tight || p.picked == null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tight && p.legs.isNotEmpty()) add()
             Level.entries.forEach { l -> FilterChip(p.level == l && !p.straight, { if (p.straight) Planner.setStraight(false); Planner.setLevel(l) }, { Text(l.label) }, enabled = !p.busy) }
             FilterChip(p.straight, { Planner.setStraight(!p.straight) }, { Text("Straight") }, enabled = !p.busy)
         }
+        if (p.picked != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton({ Planner.deletePicked() }, enabled = !p.busy) { Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Delete point ${p.picked + 1}") }
+            TextButton({ Planner.pick(null) }) { Text("Leave it here") }
+        } else if (!tight && p.legs.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { add() }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (p.legs.isEmpty()) Planner.close() else leave = true }) { Icon(Icons.Rounded.Close, "Stop planning") }
-            IconButton({ Planner.undo() }, enabled = p.stops.isNotEmpty() && !p.busy) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo last point") }
+            IconButton({ Planner.undo() }, enabled = p.canUndo && !p.busy) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo last change") }
             if (p.stops.isEmpty()) TextButton({ fix?.let { Planner.tap(it.point) } }, enabled = fix != null) { Text("Start where I am") }
+            else if (tight) IconButton({ Planner.backToStart() }, enabled = p.stops.size > 1 && !p.busy) { Icon(Icons.Rounded.Loop, "Back to start") }
             else TextButton({ Planner.backToStart() }, enabled = p.stops.size > 1 && !p.busy) { Text("Back to start") }
             Spacer(Modifier.weight(1f))
             Button({ naming = true }, enabled = p.legs.isNotEmpty() && !p.busy) { Text("Save") }

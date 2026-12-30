@@ -39,12 +39,18 @@ Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fi
   A recording never pauses. The network callback, sensors and all screen loops (`WhileVisible`) stop when the app is not on screen.
 - The map view is built once and kept. Drawn squares are saved on the phone, so an area you have seen is not drawn again.
 - Layers hidden under a better map are not drawn. A GPS reading that would move the dot by less than a pixel is not drawn either.
+- Relief downloads by itself for the maps you have, nearest area first, only while the app is open and on Wi-Fi unless you allow mobile data. It is
+  halved to about 60 m detail, which costs a quarter of the storage and work.
 - Files are read in the background and only again after they change. Memory for map pictures follows what the phone has.
 - Tracks go to Android at every reading and are forced to storage every 30 seconds. A crash loses nothing, a dead battery at most that half minute.
 
 ## Decisions worth keeping
 
 - OpenTopoMap runs on volunteer servers. Only squares on screen are fetched. Never add bulk downloading, and keep the credit visible.
+- Online pictures end at zoom 17 and get blurry beyond it. So a downloaded map wins wherever it reaches (`ownFirst`), and elsewhere you cannot zoom in further than `Tiles.SHARPEST`.
+- The dark map has no relief: swapping light and dark would turn valleys into ridges. Both looks keep their own drawn squares.
+- `PlanEditor` holds every change to a drawn route as a pure function. It only works out the stretches that change, and a failure leaves the old plan alone.
+- A guide page starts with a few short lines (`KEYS`). The rest folds open, but emergency pages never hide a step.
 - The proximity sensor alone never dims the screen while you use the phone, as a hand can cover it. The rules are in `ScreenAttention`.
 - `app/libs/brouter-1.7.11-core.jar` is the official BRouter 1.7.11 jar with only the routing classes. The profile and `lookups.dat` must come from the same release.
 - BRouter can use a path above the chosen difficulty when there is no other way, so `Routing.grade` checks every result.
@@ -54,7 +60,7 @@ Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fi
 
 ## Tests
 
-One routing test needs real data and is skipped without it: download `E5_N45.rd5` (about 250 MB) from https://brouter.de/brouter/segments4/ and
-set `TREK_SEGMENTS` to its folder.
+The routing tests on real trails need real data and are skipped without it: download `E5_N45.rd5` (about 250 MB) from https://brouter.de/brouter/segments4/ and
+set `TREK_SEGMENTS` to its folder. The relief test needs `N45E006.hgt.gz` (17 MB) from https://s3.amazonaws.com/elevation-tiles-prod/skadi/N45/ in the folder `TREK_DEM`.
 
 Not proven yet on real phones: battery life, GPS under trees, proximity sensors, the face check and how each brand limits background apps.

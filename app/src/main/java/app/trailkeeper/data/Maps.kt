@@ -56,7 +56,7 @@ object Maps {
         val base = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         dir = File(base, "maps").apply { mkdirs() }; zips = File(base, "downloads").apply { mkdirs() }; segments = File(base, "segments").apply { mkdirs() }
         // Opening map files takes a moment, so it never holds up the first screen.
-        scope.launch { dir.listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }; refresh(); ready.value = true }
+        scope.launch { dir.listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }; Relief.scan(); refresh(); ready.value = true }
     }
 
     fun refresh() {
@@ -172,6 +172,6 @@ object Maps {
         }
     }
 
-    fun delete(m: InstalledMap) { scope.launch { m.file.delete(); refresh() } }
+    fun delete(m: InstalledMap) { scope.launch { m.file.delete(); refresh(); Relief.tidy(installed.value) } }
     private fun set(file: String, j: Job?) = synchronized(this) { jobs.value = if (j == null) jobs.value - file else jobs.value + (file to j) }
 }

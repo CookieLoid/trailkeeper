@@ -40,6 +40,10 @@ class GuideDaylightTest {
         val urgent = guide.articles.filter { it.urgent }; assertEquals(5, urgent.size); urgent.forEach { assertEquals(Experience.entries.toSet(), it.levels) }
         guide.articles.forEach { a -> assertTrue(a.id, a.parts.isNotEmpty() && a.parts.all { it.points.isNotEmpty() }); a.sources.forEach { assertTrue(it.url.startsWith("https://")) } }
         guide.articles.filter { it.id !in setOf("phone", "navigate") }.forEach { assertTrue("${it.id} has no source", it.sources.isNotEmpty()) }
+        // Short first: a few lines you can take in at a glance, and every kind of hiker starts somewhere else.
+        guide.articles.forEach { a -> assertTrue(a.id, a.keys.size in 2..4 && a.keys.all { it.length <= 90 }) }
+        for (e in Experience.entries) { val l = guide.start.getValue(e); assertTrue(l.size in 4..8); l.forEach { id -> assertTrue("$id for $e", e in guide.article(id)!!.levels && !guide.article(id)!!.urgent) } }
+        assertEquals(3, guide.start.values.map { it.first() }.toSet().size)
         // Pages the app links to by name.
         for (id in listOf("first", "choose", "grades", "emergency", "lost", "lightning", "cold", "heat", "avalanche")) assertNotNull(id, guide.article(id))
     }

@@ -32,6 +32,8 @@ object OnlineMap {
     private lateinit var net: ConnectivityManager
     /** True when there is working internet that your settings allow. */
     val online = MutableStateFlow(false)
+    /** True when the connection is fine for big downloads. */
+    val bulk = MutableStateFlow(false)
     private var caps: NetworkCapabilities? = null
     /** Sized to the phone, so cheaper ones with little memory stay smooth too. */
     private val memory = object : LruCache<Tile, Bitmap>((Runtime.getRuntime().maxMemory() / 12).coerceIn(8L shl 20, 32L shl 20).toInt()) { override fun sizeOf(k: Tile, v: Bitmap) = v.byteCount }
@@ -76,6 +78,7 @@ object OnlineMap {
             OnlineUse.ALWAYS -> o.onlineRoaming || !roaming(::has)
         }
         if (on && !online.value) synchronized(lock) { retryAt.clear(); pausedUntil = 0 }
+        bulk.value = has(NetworkCapabilities.NET_CAPABILITY_VALIDATED) && (has(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) || (o.mobileDownloads && !roaming(::has)))
         online.value = on; onChange?.invoke()
     }
 

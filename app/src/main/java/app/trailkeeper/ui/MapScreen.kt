@@ -41,6 +41,7 @@ import app.trailkeeper.data.OnlineUse
 import app.trailkeeper.data.Outdoors
 import app.trailkeeper.data.Planner
 import app.trailkeeper.data.Prefs
+import app.trailkeeper.data.Relief
 import app.trailkeeper.power.ScreenWatcher
 import app.trailkeeper.track.LocationEngine
 import app.trailkeeper.track.Session
@@ -73,16 +74,18 @@ fun MapScreen(surface: MapSurface, watcher: ScreenWatcher) {
     val age = rememberFixAge(fix, looking); val stale = age == null || age > STALE_MS
 
     DisposableEffect(surface) {
-        surface.onTap = { if (Planner.state.value.active) Planner.tap(it) else spot = surface.spotAt(it) }
+        surface.onTap = { if (Planner.state.value.active) surface.stopAt(it)?.let(Planner::pick) ?: Planner.tap(it) else spot = surface.spotAt(it) }
         surface.onHold = { if (!Planner.state.value.active) held = it }
         surface.visible(true); onDispose { surface.visible(false) }
     }
-    LaunchedEffect(maps, o.layers, known) { if (known) surface.showMaps(maps, o.layers) }
+    val relief by Relief.ready.collectAsStateWithLifecycle()
+    LaunchedEffect(maps, o.layers, known, relief, o.relief, o.darkMap) { if (known) surface.showMaps(maps, o.layers, if (o.relief) relief else emptySet(), o.darkMap) }
+    LaunchedEffect(o.ownFirst) { surface.ownFirst(o.ownFirst) }
     LaunchedEffect(spots, o.showBivouacs, o.showShelters, o.showHuts) { surface.showSpots(spots, Outdoors.kinds(o)) }
     LaunchedEffect(o.darkMap) { surface.dark(o.darkMap) }
     LaunchedEffect(s.route) { surface.showRoute(s.route?.points, s.route?.waypoints.orEmpty(), false) }
     LaunchedEffect(whole) { if (whole) { delay(150); Session.state.value.route?.let { surface.follow = false; surface.showRoute(it.points, it.waypoints, true) }; Session.showWhole.value = false } }
-    LaunchedEffect(plan.legs, plan.stops, plan.active) { if (plan.active) surface.follow = false; surface.showPlan(if (plan.active) plan.line else emptyList(), if (plan.active) plan.stops else emptyList()) }
+    LaunchedEffect(plan.legs, plan.stops, plan.active, plan.picked) { if (plan.active) surface.follow = false; surface.showPlan(if (plan.active) plan.line else emptyList(), if (plan.active) plan.stops else emptyList(), plan.picked) }
     if (looking) {
         LaunchedEffect(s.points, s.recording) { surface.showTrack(Session.currentTrackId(), s.points) { Session.pointsFrom(it) } }
         // Without a compass in the phone, the arrow shows the way you walk.
@@ -104,8 +107,8 @@ fun MapScreen(surface: MapSurface, watcher: ScreenWatcher) {
                     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         GpsPill(fix, age, go.permission)
                         // With little room, only say so when it is not simply your own map.
-                        val own = !online && !webShown && detail && maps.isNotEmpty()
-                        if (!own || !tight) Pill(if (online) "Online map" else if (webShown) "Saved online map" else if (own) "Offline map" else "World outline only")
+                        val own = detail && maps.isNotEmpty() && (o.ownFirst || !online)
+                        if (!own || !tight) Pill(if (own) "Downloaded map" else if (online) "Online map" else if (webShown) "Saved online map" else "World outline only")
                     }
                     if (!plan.active) { Spacer(Modifier.width(8.dp)); RoundButton(Icons.Rounded.Layers, "Map options, weather and settings") { menu = true } }
                 }
@@ -114,10 +117,10 @@ fun MapScreen(surface: MapSurface, watcher: ScreenWatcher) {
                 }
                 if (s.storageError) Banner("Your track is not being saved. Free up storage now.")
                 if (s.offRoute && !plan.active) Banner("Off route. " + (s.progress?.let { p -> fix?.let { "The route is ${Session.where(p, it.point)}." } } ?: "Look at the map."))
-                if (plan.active) PlanTop(plan) else if (s.route != null) RouteCard(s, fix.takeIf { !stale }) { routeMenu = true }
+                if (plan.active) PlanTop(plan, tight) else if (s.route != null) RouteCard(s, fix.takeIf { !stale }) { routeMenu = true }
             }
         }
-        val bottom: @Composable (Modifier) -> Unit = { m -> Box(m) { if (plan.active) PlanBottom(plan, fix.takeIf { !stale }) else RecordPanel(s, fix.takeIf { !stale }, { confirmStop = true }) { surface.follow = true } } }
+        val bottom: @Composable (Modifier) -> Unit = { m -> Box(m) { if (plan.active) PlanBottom(plan, fix.takeIf { !stale }, tight) else RecordPanel(s, fix.takeIf { !stale }, { confirmStop = true }) { surface.follow = true } } }
         val middle: @Composable (Modifier) -> Unit = { m ->
             BoxWithConstraints(m) {
                 val room = maxHeight
@@ -240,6 +243,7 @@ private fun MapMenu(surface: MapSurface, close: () -> Unit) {
             Toggle(SpotKind.SHELTER.plural, null, o.showShelters) { v -> Prefs.update { it.copy(showShelters = v) } }
             Toggle(SpotKind.HUT.plural, null, o.showHuts) { v -> Prefs.update { it.copy(showHuts = v) } }
             Toggle("Dark map", "Easier at night, harder to read in the sun.", o.darkMap) { v -> Prefs.update { it.copy(darkMap = v) } }
+            Toggle("Relief", "Shaded hills and valleys. Not on the dark map.", o.relief) { v -> Prefs.update { it.copy(relief = v) } }
             Toggle("Online map when connected", "Off saves power and data.", o.onlineMap != OnlineUse.OFF) { v -> Prefs.update { it.copy(onlineMap = if (v) OnlineUse.ALWAYS else OnlineUse.OFF) }; OnlineMap.check() }
             Head("Path colours on downloaded maps"); Legend()
             TextButton({ open(Over.Read("grades")) }, contentPadding = PaddingValues(0.dp)) { Text("What do T1 to T6 mean?") }

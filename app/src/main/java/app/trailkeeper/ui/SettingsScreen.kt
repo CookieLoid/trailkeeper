@@ -29,6 +29,7 @@ import app.trailkeeper.data.OnlineUse
 import app.trailkeeper.data.Options
 import app.trailkeeper.data.Outdoors
 import app.trailkeeper.data.Prefs
+import app.trailkeeper.data.Relief
 import app.trailkeeper.power.FaceCheck
 import app.trailkeeper.power.ScreenWatcher
 import app.trailkeeper.track.Session
@@ -57,12 +58,14 @@ fun SettingsScreen(watcher: ScreenWatcher) {
             Card2 {
                 Title("Online map when connected"); Choices(OnlineUse.entries, o.onlineMap, { it.label }) { v -> Prefs.update { it.copy(onlineMap = v) } }
                 Text("Without internet, your downloaded maps take over by themselves. Areas you viewed online stay saved, up to 300 MB. OpenTopoMap can see which area you look at.", color = Muted)
+                if (o.onlineMap != OnlineUse.OFF) { Title("Where you also have a downloaded map", Modifier.padding(top = 8.dp)); Choices(listOf(true, false), o.ownFirst, { if (it) "Show my terrain map" else "Show OpenTopoMap" }) { v -> Prefs.update { it.copy(ownFirst = v) } } }
                 if (o.onlineMap == OnlineUse.ALWAYS) Toggle("Also while roaming", "Can be expensive outside your own country or the EU.", o.onlineRoaming) { v -> Prefs.update { it.copy(onlineRoaming = v) } }
                 bytes?.takeIf { it > 0 }?.let { b -> TextButton({ scope.launch { withContext(Dispatchers.IO) { OnlineMap.clear() }; bytes = 0 } }) { Text("Delete ${maxOf(1, b shr 20)} MB of saved online map") } }
             }
             Card2 { Toggle("Dark map", "Uses less power and is easier at night. Harder to read in sunlight.", o.darkMap) { v -> Prefs.update { it.copy(darkMap = v) } } }
             Card2 {
                 Title("On your downloaded maps"); Text("Paths, trail difficulty, contour lines and water always show.", color = Muted)
+                Toggle("Relief", "Shaded hills and valleys, not on the dark map. The height data downloads by itself with each map, from a public Amazon server.", o.relief) { v -> Prefs.update { it.copy(relief = v) } }
                 MapLayer.entries.forEach { l -> Toggle(l.label, l.detail, l in o.layers) { v -> Prefs.update { it.copy(layers = if (v) it.layers + l else it.layers - l) } } }
             }
             Card2 {
@@ -111,7 +114,7 @@ fun SettingsScreen(watcher: ScreenWatcher) {
             Head("About")
             Card2 {
                 Title("Credits")
-                Text("Map data, huts and bivouacs © OpenStreetMap contributors (ODbL). Maps by OpenAndroMaps. Online map: © OpenTopoMap (CC-BY-SA), with SRTM elevation. Contours from Viewfinderpanoramas and Sonny. Map style: Elevate by Tobias Kühn, unmodified. Map engine and world map: mapsforge (LGPL). Route planning: BRouter (MIT) with its hiking profile by poutnikl. Weather data by Open-Meteo.com (CC BY 4.0).", color = Muted)
+                Text("Map data, huts and bivouacs © OpenStreetMap contributors (ODbL). Maps by OpenAndroMaps. Online map: © OpenTopoMap (CC-BY-SA), with SRTM elevation. ${Relief.CREDIT} Contours from Viewfinderpanoramas and Sonny. Map style: Elevate by Tobias Kühn, unmodified. Map engine and world map: mapsforge (LGPL). Route planning: BRouter (MIT) with its hiking profile by poutnikl. Weather data by Open-Meteo.com (CC BY 4.0).", color = Muted)
                 TextButton({ open(ctx, "https://www.openandromaps.org/en/license") }) { Text("Map and style licence") }
                 Text("Maps can be wrong or out of date. Carry a paper map and compass on serious routes.", color = Muted)
             }

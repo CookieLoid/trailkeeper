@@ -53,7 +53,7 @@ fun WhileVisible(vararg keys: Any?, block: suspend kotlinx.coroutines.CoroutineS
 /** The five places in the bar: before you go, on the way, afterwards, learning, and trouble. */
 enum class Tab(val label: String, val icon: ImageVector) {
     MAP("Map", Icons.Rounded.Map), ROUTES("Routes", Icons.Rounded.Route), PREPARE("Prepare", Icons.Rounded.Checklist),
-    GUIDE("Guide", Icons.AutoMirrored.Rounded.MenuBook), SOS("SOS", Icons.Rounded.Sos),
+    GUIDE("Guide", Icons.AutoMirrored.Rounded.MenuBook), SOS("SOS", Icons.Rounded.Emergency),
 }
 /** Pages that open on top of a tab. Back closes them one by one. */
 sealed interface Over {

@@ -43,6 +43,10 @@ data class Options(
     val onlineMap: OnlineUse = OnlineUse.ALWAYS,
     val onlineRoaming: Boolean = false,
     val layers: Set<MapLayer> = MapLayer.trekking,
+    /** Shaded hills and valleys on downloaded maps. */
+    val relief: Boolean = true,
+    /** Where you have a downloaded map, it wins from the online one. */
+    val ownFirst: Boolean = true,
     val showBivouacs: Boolean = true,
     val showShelters: Boolean = true,
     val showHuts: Boolean = true,
@@ -72,7 +76,7 @@ object Prefs {
             GpsMode.entries.find { it.name == sp.getString("gpsMode", null) } ?: d.gpsMode,
             sp.getInt("offRouteM", d.offRouteM), sp.getBoolean("darkMap", d.darkMap), sp.getString("w3wKey", "")!!,
             OnlineUse.entries.find { it.name == sp.getString("onlineMap", null) } ?: d.onlineMap, sp.getBoolean("onlineRoaming", d.onlineRoaming),
-            sp.getStringSet("layers", null)?.mapNotNull { n -> MapLayer.entries.find { it.name == n } }?.toSet() ?: d.layers,
+            sp.getStringSet("layers", null)?.mapNotNull { n -> MapLayer.entries.find { it.name == n } }?.toSet() ?: d.layers, sp.getBoolean("relief", d.relief), sp.getBoolean("ownFirst", d.ownFirst),
             sp.getBoolean("showBivouacs", true), sp.getBoolean("showShelters", true), sp.getBoolean("showHuts", true),
             Level.entries.find { it.name == sp.getString("planLevel", null) } ?: d.planLevel, sp.getInt("walkKmh", d.walkKmh),
             sp.getBoolean("mobileDownloads", d.mobileDownloads), sp.getString("sosNumber", d.sosNumber)!!,
@@ -87,7 +91,7 @@ object Prefs {
             putBoolean("autoScreen", o.autoScreen); putBoolean("faceCheck", o.faceCheck); putInt("idleSeconds", o.idleSeconds)
             putString("gpsMode", o.gpsMode.name); putInt("offRouteM", o.offRouteM); putBoolean("darkMap", o.darkMap); putString("w3wKey", o.w3wKey)
             putString("onlineMap", o.onlineMap.name); putBoolean("onlineRoaming", o.onlineRoaming)
-            putStringSet("layers", o.layers.map { it.name }.toSet()); putBoolean("showBivouacs", o.showBivouacs); putBoolean("showShelters", o.showShelters); putBoolean("showHuts", o.showHuts)
+            putStringSet("layers", o.layers.map { it.name }.toSet()); putBoolean("relief", o.relief); putBoolean("ownFirst", o.ownFirst); putBoolean("showBivouacs", o.showBivouacs); putBoolean("showShelters", o.showShelters); putBoolean("showHuts", o.showHuts)
             putString("planLevel", o.planLevel.name); putInt("walkKmh", o.walkKmh); putBoolean("mobileDownloads", o.mobileDownloads); putString("sosNumber", o.sosNumber); putString("experience", o.experience?.name); putBoolean("miles", o.miles)
         }
     }

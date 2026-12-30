@@ -29,7 +29,9 @@ import app.trailkeeper.data.Job
 import app.trailkeeper.data.Maps
 import app.trailkeeper.data.Outdoors
 import app.trailkeeper.data.Planner
+import app.trailkeeper.data.OnlineMap
 import app.trailkeeper.data.Prefs
+import app.trailkeeper.data.Relief
 import app.trailkeeper.data.Store
 import app.trailkeeper.track.Session
 import kotlinx.coroutines.Dispatchers
@@ -103,19 +105,30 @@ fun MapsScreen() {
     val scope = rememberCoroutineScope(); val go = LocalGo.current
     val installed by Maps.installed.collectAsStateWithLifecycle(); val jobs by Maps.jobs.collectAsStateWithLifecycle()
     var region by remember { mutableStateOf("europe") }; var list by remember { mutableStateOf<List<MapEntry>?>(null) }
-    var failed by remember { mutableStateOf(false) }; var search by remember { mutableStateOf("") }; val mobile = Prefs.options.collectAsStateWithLifecycle().value.mobileDownloads
+    var failed by remember { mutableStateOf(false) }; var search by remember { mutableStateOf("") }; val o by Prefs.options.collectAsStateWithLifecycle(); val mobile = o.mobileDownloads
+    val relief by Relief.state.collectAsStateWithLifecycle(); val heights by Relief.ready.collectAsStateWithLifecycle()
     var remove by remember { mutableStateOf<InstalledMap?>(null) }; var attempt by remember { mutableIntStateOf(0) }
     val trails by Maps.trails.collectAsStateWithLifecycle(); var removeTrail by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(region, attempt) { list = null; failed = false; runCatching { Maps.catalog(region) }.onSuccess { list = it }.onFailure { failed = true } }
     Page("Offline maps", "${size(Maps.freeBytes())} free on this phone", go.back) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             item { Text("Made for hiking, with trails, difficulty, contour lines and water.", color = Muted) }
+            if (o.relief && relief.want > 0 && relief.phase != Relief.Phase.DONE) item { Card2 {
+                Title("Relief for your maps")
+                LinearProgressIndicator({ relief.got.toFloat() / relief.want }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                Text("${relief.got} of ${relief.want} areas. " + when (relief.phase) {
+                    Relief.Phase.WORKING, Relief.Phase.DONE -> "Downloading while the app is open, usually 7 to 17 MB each."
+                    Relief.Phase.WAITING -> if (mobile) "Continues when you have a connection." else "Continues on Wi-Fi."
+                    Relief.Phase.FULL -> "Free up storage to continue."
+                    Relief.Phase.FAILED -> "The download keeps failing. It tries again when you reopen the app."
+                }, color = Muted)
+            } }
             if (installed.isNotEmpty()) item { Text("On this phone", style = MaterialTheme.typography.titleLarge) }
             items(installed, key = { it.file.name }) { m ->
                 Card2 {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.CheckCircle, null, tint = Good); Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) { Text(m.title, fontWeight = FontWeight.SemiBold); Text("${size(m.bytes)}, works offline", color = Muted) }
+                        Column(Modifier.weight(1f)) { Text(m.title, fontWeight = FontWeight.SemiBold); Text("${size(m.bytes)}, works offline" + if (o.relief && Relief.of(m).all { it in heights }) ", with relief" else "", color = Muted) }
                         IconButton({ remove = m }) { Icon(Icons.Rounded.DeleteOutline, "Delete map", tint = Muted) }
                     }
                     val rules = remember(m) { Outdoors.laws.of(Outdoors.laws.codes(m.file.nameWithoutExtension)) }
@@ -137,7 +150,7 @@ fun MapsScreen() {
             item { Text("Download", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp)) }
             item { Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { MapCatalog.regions.forEach { (id, name) -> FilterChip(region == id, { region = id }, { Text(name) }) } } }
             item { OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search, for example Belgium") }, singleLine = true, leadingIcon = { Icon(Icons.Rounded.Search, null) }) }
-            item { Row(verticalAlignment = Alignment.CenterVertically) { Text("Allow mobile data", Modifier.weight(1f)); Switch(mobile, { v -> Prefs.update { it.copy(mobileDownloads = v) } }) } }
+            item { Row(verticalAlignment = Alignment.CenterVertically) { Text("Allow mobile data", Modifier.weight(1f)); Switch(mobile, { v -> Prefs.update { it.copy(mobileDownloads = v) }; OnlineMap.check() }) } }
             when {
                 failed -> item { Card2 { Text("Could not load the map list. Check your internet connection."); TextButton({ attempt++ }) { Text("Try again") } } }
                 list == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }

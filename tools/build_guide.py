@@ -41,12 +41,41 @@ S = {
     'yellow': ('US National Park Service: wildlife distance', 'https://www.nps.gov/yell/planyourvisit/safety.htm'),
     'ten': ('US National Park Service: ten essentials', 'https://www.nps.gov/articles/10essentials.htm'),
     'sacpack': ('Swiss Alpine Club: hiking equipment list', 'https://www.sac-cas.ch/en/equipment-list-hiking/'),
+    'blisters': ('NHS: blisters', 'https://www.nhs.uk/conditions/blisters/'),
+    'npshike': ('US National Park Service: hiking safety', 'https://www.nps.gov/articles/hiking-safety.htm'),
+    'bears': ('US National Park Service: food storage', 'https://www.nps.gov/articles/bearsafetyfood.htm'),
+    'davtent': ('DAV: tents', DAV + 'materialkunde-zelte_db3688e7-4b3a-4e16-80f4-ad0b37b5577f'),
     'davhut': ('DAV: packing for a hut', DAV + 'packliste-fur-die-huttenubernachtung_cd3016db-6a2d-44c0-a5d5-90a750eaa056'),
 }
 HELP, BEFORE, TRAIL, HIGH = 'If something goes wrong', 'Before you go', 'On the trail', 'Snow, rock and altitude'
+# The short version of each page: two to four lines someone can read while standing at the car park.
+KEYS = {
+ 'emergency': ['Turn flight mode off and call 112, or the local number.', 'Read out the position on the SOS page.', 'No signal at all? Give 6 whistles or flashes in a minute, wait a minute, repeat.'],
+ 'lost': ['Stop. Do not hurry on.', 'Look at the blue route and your own orange line on the map.', 'Not sure, hurt or getting dark? Stay, keep warm and call for help.'],
+ 'lightning': ['Off summits, ridges, via ferratas and cables now.', 'Best shelter: a building or a closed car, not a tent.', 'Wait 30 minutes after the last thunder.'],
+ 'cold': ['Out of the wind, wet clothes off, dry ones on.', 'Shivering has stopped, or very drowsy? Call for help at once.', 'No alcohol, no rubbing, no hot bath.'],
+ 'heat': ['Into the shade, extra clothes off, drink.', 'Wet the skin and fan it.', 'Not better in 30 minutes, or confused? Call for help.'],
+ 'first': ['Pick an easy T1 trail of two or three hours.', 'Download the map and check the weather at home.', 'Tell someone where you go and when you will be back.'],
+ 'choose': ['Look at the climb and the T level, not only the distance.', 'Be done well before dark.', 'The slowest person sets the pace.'],
+ 'grades': ['T1 is for everyone. T2 needs walking boots.', 'From T3 you need a sure foot and no fear of heights.', 'T4 and up is for people with alpine experience.'],
+ 'pack': ['Heavy things close to your back, at shoulder height.', 'Light things such as your sleeping bag at the bottom.', 'New to this? Stay under 20% of your body weight.'],
+ 'water': ['Plan half a litre per hour, more in the heat.', 'Eat something salty too.', 'Treat water from streams before you drink it.'],
+ 'phone': ['Download maps at home and test them in flight mode.', 'Use flight mode and battery saver on the way.', 'Bring a power bank and its cable.'],
+ 'navigate': ['Blue is your route, orange is where you walked.', 'The phone buzzes when you leave the route.', 'Check the map at every junction too.'],
+ 'feet': ['Wool or synthetic socks, and a dry spare pair.', 'Cover a sore spot before it becomes a blister.', 'Keep one set of clothes dry for the night.'],
+ 'nature': ['Take everything home, paper too.', 'Stay on the path and make no fire where it is not allowed.', 'Keep well away from cows with calves.'],
+ 'ticks': ['Check your skin after every walk.', 'Pull a tick out slowly, close to the skin.', 'A round rash or flu-like signs later? See a doctor.'],
+ 'sleep': ['Check first where you may sleep. Rules differ by country.', 'Book huts, and many bivouac zones too.', 'Check in time if there is water.'],
+ 'altitude': ['Above 2,500 m, go up slowly: 300 to 500 m more per night.', 'Headache or feeling sick? Do not go higher.', 'Staggering, confused or breathless at rest? Go down now.'],
+ 'avalanche': ['Read the avalanche bulletin first.', 'Level 3 is already dangerous.', 'No training? Stay on open, secured routes or take a guide.'],
+ 'ferrata': ['Harness, via ferrata set and helmet, always.', 'One person between two anchors.', 'Never start when a storm is possible.'],
+ 'glacier': ['Go roped up, and learn crevasse rescue on a course first.', 'The map does not show crevasses.', 'Never follow a planned line across the ice blindly.'],
+}
+# What to read first, in this order.
+START = {'NEW': ['first', 'choose', 'grades', 'pack', 'feet', 'water', 'navigate'], 'REGULAR': ['sleep', 'pack', 'feet', 'phone', 'water', 'altitude'], 'ALPINE': ['glacier', 'ferrata', 'avalanche', 'altitude', 'grades']}
 articles = []
 def art(id, group, title, intro, levels, sources, *parts):
-    articles.append(dict(id=id, group=group, title=title, intro=intro, levels=levels, urgent=group == HELP,
+    articles.append(dict(id=id, group=group, title=title, intro=intro, levels=levels, urgent=group == HELP, keys=KEYS[id],
         parts=[dict(title=t, points=p) for t, p in parts], sources=[dict(title=S[k][0], url=S[k][1]) for k in sources]))
 
 art('emergency', HELP, 'Call for help', 'What to do, what to say, and how to signal without a phone.', ALL, ['notruf', 'firstaid', 'rega', '112', '112r', 'at'],
@@ -102,9 +131,16 @@ art('grades', BEFORE, 'Trail difficulty, T1 to T6', 'The Swiss hiking scale, use
    'T5: easy climbing, steep snow and long stretches where you must not fall.', 'T6: mostly no path, longer climbing and very exposed. A rope can rarely protect you.']),
  ('Signs in Switzerland', ['Yellow is mostly T1 and T2, white-red-white mostly T2 and T3, and white-blue-white mostly T4 and T5. Real trails can differ.']),
  ('Good to know', ['Many paths have no grade in the map data. No warning does not mean easy.', 'The harder and rougher the route, the more you need high, stable boots with a stiff sole.']))
-art('pack', BEFORE, 'Pack light, but complete', 'What to take is in the packing lists. This is how to carry it.', [N, R], ['packing', 'ten', 'sacpack'],
+art('pack', BEFORE, 'Pack your bag', 'What to take, where it goes and how heavy it may be.', ALL, ['packing', 'ten', 'sacpack'],
+ ('Where things go', ['Heavy things such as food, water and stove: close to your back, at about shoulder height. That keeps you steady.', 'Light things such as a sleeping bag or down jacket: at the bottom.',
+   'What you need on the way, such as your jacket, water and first aid kit: on top or in the lid.']),
  ('Weight', ['For a day or a hut trip, go as light as you can.', 'For a trek, stay under 20 to 25% of your body weight. If you are new, aim for 20% or less.']),
  ('Always with you', ['Something to find your way, sun protection, warm and rain layers, a light, first aid with a rescue blanket, a knife, a way to make fire, extra food, water and an emergency shelter.']))
+art('feet', BEFORE, 'Feet, clothes and a dry night', 'Small things that make a long trek a good one.', ALL, ['blisters', 'npshike', 'niosh', 'davtent'],
+ ('No blisters', ['Wear shoes you have walked in before.', 'Thick socks of wool, such as merino, or a synthetic that moves sweat away work best. Change them when they get wet.',
+   'Feel something rub? Stop and cover it with a plaster straight away.', 'Do not pop a blister. Cover it with a soft plaster or padded dressing.', 'On a long break, take your shoes off and let your feet dry.']),
+ ('Clothes', ['Put on a layer before you get cold and take one off before you sweat.', 'Change out of wet clothes at camp. Keep one dry set only for the night, with a hat if it gets cold.']),
+ ('In a tent', ['Water from your breath collects on the inside of a tent. Open the vents and keep your sleeping bag off the walls.', 'Keep your bag, shoes and clothes under cover at night, as dew makes everything outside wet.']))
 art('water', BEFORE, 'Water', 'How much to take, and how to make it safe.', ALL, ['canyon', 'cdcwater'],
  ('How much', ['Plan about half a litre per hour, and up to a litre per hour in heat or on hard climbs.', 'Do not force down more than about a litre per hour, and eat something salty too. Too much plain water is dangerous.']),
  ('Making it safe', ['Bring clear water to a rolling boil for 1 minute, or 3 minutes above 2,000 m.', 'A filter of 0.3 micron or smaller removes bacteria and parasites, but not viruses.', 'Chlorine and iodine are weak against parasites. UV light needs clear water.', 'None of these remove chemicals.']),
@@ -127,10 +163,12 @@ art('ticks', TRAIL, 'Ticks', 'Check your skin after every walk through grass or 
  ('Remove it', ['Grip it close to the skin with fine tweezers or a tick tool. Pull up slowly without squeezing, then clean the bite.']),
  ('See a doctor if', ['a round or oval rash appears, usually after 1 to 4 weeks but up to 3 months later.', 'you get flu-like symptoms. Not everyone gets a rash, and it is harder to see on darker skin.']),
  ('Before you travel', ['In parts of Europe and Asia ticks can carry encephalitis. There is a vaccine, so ask a doctor before you hike there.']))
-art('sleep', TRAIL, 'Nights out', 'Huts, shelters, bivouac zones and tents.', ALL, ['davhut'],
+art('sleep', TRAIL, 'Nights out', 'Huts, shelters, bivouac zones and tents.', ALL, ['davhut', 'bears'],
  ('Find a place', ['The map shows bivouac places, shelters and huts in green, blue and brown. Tap one for details or a route.', 'They come from OpenStreetMap. Check that a place still exists, is open and needs no booking.']),
  ('Know the rules', ['Each country, and often each park, has its own camping rules. Open Camping rules for a summary with sources.', 'Local signs and fire bans always come first.']),
- ('In a hut', ['Book ahead. Bring a sleeping bag liner, which German Alpine Club huts require, plus cash, hut shoes and earplugs.']))
+ ('In a hut', ['Book ahead. Bring a sleeping bag liner, which German Alpine Club huts require, plus cash, hut shoes and earplugs.']),
+ ('Food and water on a trek', ['Plan to pass a village or shop every few days, so you carry less.', 'Look up beforehand what a campsite or bivouac has: water, a toilet, a fireplace. Some have nothing.',
+   'Where bears live, lock up or hang food the way the park asks as soon as you arrive. Never keep it in your tent or bag.', 'Elsewhere, close food well, so mice and foxes leave it alone.']))
 art('altitude', HIGH, 'Altitude sickness', 'It can hit anyone, however fit. The risk starts when you sleep at about 2,500 m, sometimes lower.', ALL, ['uiaa', 'cdcalt'],
  ('Prevent it', ['Above 2,500 to 3,000 m, sleep no more than 300 to 500 m higher than the night before.', 'Add a second night at the same height every 2 to 4 days, or for every 1,000 m.']),
  ('First signs', ['Headache, no appetite, feeling sick, dizzy or tired.', 'Never go higher with these signs. Rest where you are, and go down if it gets worse or is not better within 24 hours.']),
@@ -149,16 +187,18 @@ art('glacier', HIGH, 'Alpine grades and glaciers', '"Easy" here means easy for m
  ('On a glacier', ['Travel roped up as a team. Learn crevasse rescue on a course first.', 'This map does not show crevasses, and glaciers change every year. Do not follow a planned line across the ice blindly.']))
 
 packs = [
- dict(id='day', title='Every hike', detail='The basics, also for a short walk.', items=['Charged phone with the map downloaded|Test it in flight mode at home.', 'Power bank and cable', 'Water', 'Food, and something extra', 'Warm layer', 'Rain jacket',
-   'Sun protection|Hat, sunglasses and sun cream.', 'Headlamp|With full batteries, also for a day trip.', 'First aid kit with rescue blanket', 'Whistle|For the emergency signal.', 'Pocket knife', 'Lighter or matches', 'Money and ID', 'Shoes with good grip',
+ dict(id='day', title='Every hike', detail='The basics, also for a short walk.', items=['Charged phone with the map downloaded|Test it in flight mode at home.', 'Power bank and cable', 'Water|Fill your bottles before you leave.', 'Food, and something extra', 'Warm layer', 'Rain jacket|Rain trousers too if it may rain for hours.',
+   'Sun protection|Hat, sunglasses and sun cream.', 'Headlamp|With full batteries, also for a day trip.', 'First aid kit with rescue blanket|With blister plasters, a tick remover and your own medicines.', 'Spare walking socks|Change when your feet get wet.', 'Whistle|For the emergency signal.', 'Pocket knife', 'Lighter or matches', 'Money and ID', 'Shoes with good grip|Walked in before.', 'Comfortable backpack|About 20 to 30 litres for a day.', 'Camera|Optional. Photos and films with your phone cost battery.',
    'Paper map and compass|On serious routes, in case the phone fails.']),
  dict(id='hut', title='Hut to hut', detail='On top of the basics.', items=['Booking confirmed', 'Sleeping bag liner|Required in German Alpine Club huts.', 'Hut shoes', 'Cash|Many huts have no card reader.', 'Alpine club card', 'Earplugs', 'Toothbrush and small towel', 'Dry clothes for the evening', 'Rubbish bag|Take your waste back down.']),
- dict(id='tent', title='Bivouac or tent', detail='On top of the basics.', items=['Permission or booking for each night|See Camping rules.', 'Tent or tarp', 'Sleeping bag|Warm enough for the coldest night in the forecast.', 'Sleeping mat|It insulates you from the ground.', 'Stove and fuel', 'Pot, cup and spoon', 'Water treatment|A filter, tablets or fuel to boil.', 'Trowel and paper', 'Rubbish bag', 'Food for each day, plus one spare']),
- dict(id='alpine', title='Alpine and glacier', detail='Only useful if you know how to use it.', items=['Helmet', 'Harness', 'Rope', 'Crampons that fit your boots', 'Ice axe', 'Ice screw', 'Slings and locking carabiners', 'Crevasse rescue kit', 'Via ferrata set, if there is one on the route', 'Stiff mountain boots', 'Gloves', 'Glacier glasses', 'Emergency shelter for the group']),
+ dict(id='tent', title='Bivouac or tent', detail='On top of the basics.', items=['Permission or booking for each night|See Camping rules.', 'Big backpack|50 litres or more for a few nights.', 'Tent or tarp', 'Pegs and something to drive them in|A stone often works, a light hammer is easier.', 'Sleeping bag|Warm enough for the coldest night in the forecast.', 'Sleeping mat|It insulates you from the ground.', 'Pillow|Inflatable, or a bag filled with clothes.', 'Dry clothes for the night|With a hat if it gets cold.', 'Stove and fuel', 'Pot, cup, cutlery and a lighter', 'Water treatment|A filter, tablets or fuel to boil.', 'Toothbrush, soap and small towel', 'Swimwear|Optional, for a lake or campsite.', 'Trowel and toilet paper', 'Rubbish bag', 'Food for each day, plus one spare|See Food ideas.']),
+ dict(id='food', title='Food ideas', detail='Easy to carry and cook. Tick what you take.', items=['Wraps made at home|For the first day.', 'Bread with a spread or cheese', 'Porridge or muesli', 'Pasta or noodles that cook fast', 'Powdered soup|Light, warm and salty.', 'Tinned or ready meal|Heavy, so eat it first. Take the tin home.', 'Nuts, dried fruit and chocolate|For on the way.', 'Coffee, tea or hot chocolate']),
+ dict(id='alpine', title='Alpine and glacier', detail='Only useful if you know how to use it.', items=['Training or a guide|Gear does not replace a course.', 'Helmet', 'Harness', 'Rope|Ask your guide or course which length.', 'Belay device', 'Crampons that fit your boots', 'Ice axe', 'Ice screw', 'Slings and locking carabiners', 'Regular carabiners and quickdraws|If there is climbing on the route.', 'Crevasse rescue kit', 'Via ferrata set, if there is one on the route', 'Stiff mountain boots', 'Gloves', 'Glacier glasses', 'Emergency shelter for the group']),
  dict(id='snow', title='Winter and snow', detail='On top of the basics.', items=['Avalanche bulletin read today', 'Transceiver, probe and shovel|For everyone, and practised.', 'Warm gloves and a spare pair', 'Hat and neck warmer', 'Extra insulating layer', 'Gaiters', 'Thermos with a warm drink', 'Snowshoes or spikes', 'Spare headlamp batteries|Days are short.']),
 ]
 ids = [i.split('|')[0] for p in packs for i in p['items']]
 assert all('|' not in p['title'] for p in packs) and len({a['id'] for a in articles}) == len(articles)
+assert set(KEYS) == {a['id'] for a in articles} and all(i in KEYS for l in START.values() for i in l)
 out = pathlib.Path(__file__).parent.parent / 'app/src/main/assets/guide.json'
-out.write_text(json.dumps(dict(checked='December 2026', articles=articles, packs=packs), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+out.write_text(json.dumps(dict(checked='December 2026', articles=articles, packs=packs, start=START), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
 print(len(articles), 'articles', sum(len(p['items']) for p in packs), 'items', out.stat().st_size, 'bytes')
