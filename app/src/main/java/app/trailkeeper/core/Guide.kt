@@ -4,10 +4,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** How much someone knows already. It picks sensible starting settings and what the guide shows first. */
-enum class Experience(val label: String, val detail: String, val level: Level, val walkKmh: Int) {
-    NEW("New to hiking", "Clear explanations and easy trails to start with.", Level.EASY, 3),
-    REGULAR("I hike regularly", "Mountain trails and multi-day treks.", Level.MOUNTAIN, 4),
-    ALPINE("I go mountaineering", "Alpine routes, glaciers and via ferratas.", Level.DEMANDING, 4),
+enum class Experience(private val text: String, private val about: String, val level: Level, val walkKmh: Int) {
+    NEW(key("New to hiking"), key("Clear explanations and easy trails to start with."), Level.EASY, 3),
+    REGULAR(key("I hike regularly"), key("Mountain trails and multi-day treks."), Level.MOUNTAIN, 4),
+    ALPINE(key("I go mountaineering"), key("Alpine routes, glaciers and via ferratas."), Level.DEMANDING, 4);
+    val label get() = tr(text); val detail get() = tr(about)
 }
 
 data class GuidePart(val title: String, val points: List<String>)
@@ -21,17 +22,18 @@ class Guide(json: String) {
     /** What to read first, for each kind of hiker. */
     val start: Map<Experience, List<String>>
     init {
-        val o = JSONObject(json); checked = o.getString("checked")
+        val o = JSONObject(json); fun said(t: String) = Words.content(t)
+        checked = said(o.getString("checked"))
         fun <T> JSONArray.map(f: (JSONObject) -> T) = (0 until length()).map { f(getJSONObject(it)) }
         fun JSONArray.texts() = (0 until length()).map { getString(it) }
         articles = o.getJSONArray("articles").map { a ->
-            Article(a.getString("id"), a.getString("group"), a.getString("title"), a.getString("intro"), a.getJSONArray("levels").texts().map { Experience.valueOf(it) }.toSet(), a.optBoolean("urgent"), a.getJSONArray("keys").texts(),
-                a.getJSONArray("parts").map { GuidePart(it.getString("title"), it.getJSONArray("points").texts()) }, a.getJSONArray("sources").map { Source(it.getString("title"), it.getString("url")) })
+            Article(a.getString("id"), said(a.getString("group")), said(a.getString("title")), said(a.getString("intro")), a.getJSONArray("levels").texts().map { Experience.valueOf(it) }.toSet(), a.optBoolean("urgent"), a.getJSONArray("keys").texts().map(::said),
+                a.getJSONArray("parts").map { GuidePart(said(it.getString("title")), it.getJSONArray("points").texts().map(::said)) }, a.getJSONArray("sources").map { Source(it.getString("title"), it.getString("url")) })
         }
         start = o.getJSONObject("start").let { s -> Experience.entries.associateWith { s.getJSONArray(it.name).texts() } }
         packs = o.getJSONArray("packs").map { p ->
             val id = p.getString("id")
-            PackList(id, p.getString("title"), p.getString("detail"), p.getJSONArray("items").texts().map { t -> val (a, b) = (t.split("|", limit = 2) + "").take(2); PackItem("$id:$a", a, b) })
+            PackList(id, said(p.getString("title")), said(p.getString("detail")), p.getJSONArray("items").texts().map { t -> val (a, b) = (t.split("|", limit = 2) + "").take(2); /* What you ticked is remembered in English, so it survives another language. */ PackItem("$id:$a", said(a), said(b)) })
         }
     }
     fun article(id: String) = articles.find { it.id == id }

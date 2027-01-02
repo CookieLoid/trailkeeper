@@ -28,12 +28,12 @@ object Tiles {
     /** Squares are 256 pixels, so a sharp phone screen needs those of one zoom level deeper. */
     fun zoomFor(mapZoom: Int) = (mapZoom + 1).coerceAtMost(MAX_ZOOM)
 
-    /** Squares on screen, nearest the middle first. [left] and [top] are map pixels, [size] is one square on screen. */
-    fun visible(z: Int, left: Double, top: Double, width: Int, height: Int, size: Double): List<Tile> {
+    /** Squares on screen with the column to draw them in, nearest the middle first. Past the date line the columns go on, and the squares start again. [left] and [top] are map pixels, [size] is one square on screen. */
+    fun visible(z: Int, left: Double, top: Double, width: Int, height: Int, size: Double): List<Pair<Tile, Int>> {
         val last = (1 shl z) - 1
-        val xs = floor(left / size).toInt().coerceAtLeast(0)..floor((left + width - 1) / size).toInt().coerceAtMost(last)
+        val xs = floor(left / size).toInt()..floor((left + width - 1) / size).toInt()
         val ys = floor(top / size).toInt().coerceAtLeast(0)..floor((top + height - 1) / size).toInt().coerceAtMost(last)
         val cx = (left + width / 2.0) / size - 0.5; val cy = (top + height / 2.0) / size - 0.5
-        return xs.flatMap { x -> ys.map { y -> Tile(z, x, y) } }.sortedBy { (it.x - cx) * (it.x - cx) + (it.y - cy) * (it.y - cy) }
+        return xs.flatMap { x -> ys.map { y -> Tile(z, x and last, y) to x } }.sortedBy { (t, x) -> (x - cx) * (x - cx) + (t.y - cy) * (t.y - cy) }
     }
 }

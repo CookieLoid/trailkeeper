@@ -13,15 +13,15 @@ val signing = Properties().apply {
 }
 
 android {
-    androidResources { noCompress += "map" }
+    androidResources { noCompress += listOf("map", "pack") }
     namespace = "app.trailkeeper"
     compileSdk = 36
     defaultConfig {
         applicationId = "app.trailkeeper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.6.4-alpha"
+        versionCode = 15
+        versionName = "0.8.2-alpha"
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("shared") {

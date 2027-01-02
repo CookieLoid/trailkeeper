@@ -23,17 +23,18 @@ import app.trailkeeper.core.bearing
 import app.trailkeeper.core.distanceM
 import app.trailkeeper.data.Prefs
 import app.trailkeeper.data.Store
+import app.trailkeeper.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 data class SessionState(
     val recording: Boolean = false, val distanceM: Double = 0.0, val ascentM: Double = 0.0, val startMs: Long? = null,
     val points: Int = 0, val route: Gpx? = null, val routeLengthM: Double = 0.0, val routeUpM: Double? = null, val routeDownM: Double? = null, val progress: Progress? = null,
-    val offRoute: Boolean = false, val storageError: Boolean = false,
+    val offRoute: Boolean = false, /** You have been on the route you follow. Before that, you are on your way to it. */ val reached: Boolean = true, val storageError: Boolean = false,
 ) {
     val active get() = recording || route != null
     /** Walking time left with normal breaks, at your own speed on flat ground. */
-    fun timeLeftMs(kmh: Int) = Routing.withBreaks(if (progress != null) Routing.walkMs(progress.remainingM, progress.remainingAscentM ?: 0.0, progress.remainingDescentM ?: 0.0, kmh)
+    fun timeLeftMs(kmh: Int) = Routing.withBreaks(if (progress != null && reached) Routing.walkMs(progress.remainingM, progress.remainingAscentM ?: 0.0, progress.remainingDescentM ?: 0.0, kmh)
         else Routing.walkMs(routeLengthM, routeUpM ?: 0.0, routeDownM ?: 0.0, kmh))
 }
 
@@ -55,13 +56,13 @@ object Session {
     private var resting = false
     var alert: ((off: Boolean, where: String) -> Unit)? = null
     /** For example "120 m away, to the north-east". */
-    fun where(p: Progress, me: GeoPoint) = "${Format.distance(p.offsetM)} away, to the ${Format.wind(bearing(me, p.nearest))}"
+    fun where(p: Progress, me: GeoPoint) = tr("{0} away, to the {1}", Format.distance(p.offsetM), Format.wind(bearing(me, p.nearest)))
 
     fun init(c: Context) {
         ctx = c.applicationContext
         LocationEngine.onFix = ::onFix
         h.post {
-            Prefs.activeRoute?.let { id -> Store.route(id)?.let { setRoute(it) } ?: run { Prefs.activeRoute = null } }
+            Prefs.activeRoute?.let { id -> Store.route(id)?.let { setRoute(it, Prefs.routeReached) } ?: run { Prefs.activeRoute = null } }
             Prefs.activeTrack?.let { openTrack(it) }
         }
     }
@@ -70,6 +71,11 @@ object Session {
     fun currentTrackId() = trackId
     /** Set when you pick a route, so the map shows all of it once. Coming back to the map later leaves your view alone. */
     val showWhole = MutableStateFlow(false)
+    /** The same for a route you are going to change. */
+    val showPlan = MutableStateFlow(false)
+    /** A route you look at on the map without following it. */
+    val looked = MutableStateFlow<Pair<String, Gpx>?>(null)
+    fun look(id: String?) = h.post { looked.value = id?.let { i -> Store.route(i)?.let { i to it } } }
     /** The line on the map and the way back do not need the wobble of standing still, or a point for every step. */
     private fun keep(p: GeoPoint) = synchronized(track) { if (track.isEmpty() || distanceM(track.last(), p) >= 5) track.add(p) }
 
@@ -97,7 +103,7 @@ object Session {
         Store.refresh(); done(id); startService(); usefulAt = SystemClock.elapsedRealtime(); watchIdle()
     }
 
-    fun follow(id: String) = h.post { Store.route(id)?.let { Prefs.activeRoute = id; setRoute(it); showWhole.value = true; startService() } }
+    fun follow(id: String) = h.post { looked.value = null; Store.route(id)?.let { Prefs.activeRoute = id; Prefs.routeReached = false; setRoute(it); showWhole.value = true; startService() } }
     fun unfollow() = h.post {
         Prefs.activeRoute = null; follower = null
         _state.value = _state.value.copy(route = null, progress = null, offRoute = false); startService()
@@ -105,15 +111,16 @@ object Session {
     /** Turns what you walked so far into a route back to where you started. */
     fun retrace() = h.post {
         val back = synchronized(track) { track.reversed().map { it.copy(time = null) } }
-        if (back.size >= 2) follow(Store.saveRoute(Gpx("Way back", back, emptyList())).id)
+        if (back.size >= 2) follow(Store.saveRoute(Gpx(tr("Way back"), back, emptyList())).id)
     }
-    private fun setRoute(g: Gpx) {
+    /** [reached] when you were already walking it, so a restart of the app never silences the warning. */
+    private fun setRoute(g: Gpx, reached: Boolean = false) {
         val f = RouteFollower(g.points); follower = f
-        detector = OffRouteDetector(Prefs.options.value.offRouteM.toDouble())
-        _state.value = _state.value.copy(route = g, routeLengthM = f.lengthM, routeUpM = f.ascentM, routeDownM = f.descentM, progress = null, offRoute = false)
+        detector = OffRouteDetector(Prefs.options.value.offRouteM.toDouble(), reached)
+        _state.value = _state.value.copy(route = g, routeLengthM = f.lengthM, routeUpM = f.ascentM, routeDownM = f.descentM, progress = null, offRoute = false, reached = reached)
         LocationEngine.fix.value?.let { if (LocationEngine.ageMs(it) < 60_000) progress(it) }
     }
-    fun optionsChanged() = h.post { detector = OffRouteDetector(Prefs.options.value.offRouteM.toDouble()); applyDemand() }
+    fun optionsChanged() = h.post { detector = OffRouteDetector(Prefs.options.value.offRouteM.toDouble(), detector.reached); applyDemand() }
 
     private fun startService() {
         val i = Intent(ctx, TrekService::class.java)
@@ -183,6 +190,7 @@ object Session {
         val now = f.elapsedMs
         if (ev == OffRouteDetector.Event.LEFT || (detector.isOff && now - alertedAt > 180_000)) { alertedAt = now; alert?.invoke(true, where(p, f.point)) }
         else if (ev == OffRouteDetector.Event.BACK) alert?.invoke(false, "")
-        _state.value = _state.value.copy(progress = p, offRoute = detector.isOff)
+        if (detector.reached && !_state.value.reached) Prefs.routeReached = true
+        _state.value = _state.value.copy(progress = p, offRoute = detector.isOff, reached = detector.reached)
     }
 }

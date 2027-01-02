@@ -59,10 +59,10 @@ object GpxIo {
                 ev = parser.next()
             }
         } catch (e: Exception) {
-            throw GpxException("This file is damaged or is not a GPX file.")
+            throw GpxException(tr("This file is damaged or is not a GPX file."))
         }
         val points = if (track.size >= 2) track else route
-        if (points.size < 2) throw GpxException("This GPX file has no route in it.")
+        if (points.size < 2) throw GpxException(tr("This GPX file has no route in it."))
         return Gpx(trackName?.ifBlank { null } ?: fileName?.ifBlank { null }, points, wpts)
     }
 
@@ -85,6 +85,13 @@ object GpxIo {
         }
         out.write("</trkseg></trk>\n</gpx>\n")
         out.flush()
+    }
+
+    /** As a route: a list of turns, which is what devices without a map screen navigate by. */
+    fun writeRoute(out: Writer, name: String, points: List<GeoPoint>) {
+        out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"Trailkeeper\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n<rte><name>${esc(name)}</name>\n")
+        for (p in points) out.write("<rtept lat=\"${p.lat}\" lon=\"${p.lon}\">${p.ele?.let { "<ele>$it</ele>" } ?: ""}</rtept>\n")
+        out.write("</rte>\n</gpx>\n"); out.flush()
     }
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

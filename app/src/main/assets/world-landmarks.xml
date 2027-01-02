@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rendertheme xmlns="http://mapsforge.org/renderTheme" version="4" map-background="#F3F2EF">
+    <rule e="way" k="natural" v="sea|water"><area fill="#9DBAD6" /></rule>
+    <rule e="way" k="natural" v="nosea"><area fill="#F3F2EF" /></rule>
+</rendertheme>

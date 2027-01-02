@@ -33,15 +33,16 @@ import app.trailkeeper.core.Article
 import app.trailkeeper.core.Experience
 import app.trailkeeper.data.Outdoors
 import app.trailkeeper.data.Prefs
+import app.trailkeeper.core.tr
 import kotlinx.coroutines.launch
 
 /** Shown once. One question, so the app can explain more to newcomers and stay out of the way of experts. */
 @Composable
 fun WelcomeScreen(done: (Experience) -> Unit) {
     val o by Prefs.options.collectAsStateWithLifecycle(); var pick by remember { mutableStateOf<Experience?>(null) }
-    Page("Welcome to Trailkeeper", "Maps, routes and your position, also without signal", bare = true) {
+    Page(tr("Welcome to Trailkeeper"), tr("Maps, routes and your position, also without signal"), bare = true) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Head("How much have you hiked?")
+            Head(tr("How much have you hiked?"))
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Experience.entries.forEach { e ->
                     Surface(Modifier.fillMaxWidth().selectable(pick == e, role = Role.RadioButton) { pick = e }, color = if (pick == e) Line else Panel, contentColor = Paper, shape = MaterialTheme.shapes.large) {
@@ -52,16 +53,16 @@ fun WelcomeScreen(done: (Experience) -> Unit) {
                     }
                 }
             }
-            Text("This sets a trail level and walking speed to start with. You can change everything in Settings.", color = Muted)
-            Choices(listOf(false, true), o.miles, { if (it) "Miles and feet" else "Kilometres and metres" }) { v -> Prefs.update { it.copy(miles = v) } }
+            Text(tr("This sets a trail level and walking speed to start with. You can change everything in Settings."), color = Muted)
+            Choices(listOf(false, true), o.miles, { if (it) tr("Miles and feet") else tr("Kilometres and metres") }) { v -> Prefs.update { it.copy(miles = v) } }
             Card2 {
-                Title("Good to know")
-                Text("No account and no tracking. Your treks stay on this phone until you share them.", color = Muted, modifier = Modifier.padding(top = 4.dp))
-                Text("Next, Android asks for your location. Choose Precise, so the map can show where you are.", color = Muted, modifier = Modifier.padding(top = 8.dp))
-                Text("A phone can break or run empty. On serious routes, also carry a paper map and compass.", color = Muted, modifier = Modifier.padding(top = 8.dp))
+                Title(tr("Good to know"))
+                Text(tr("No account and no tracking. Your treks stay on this phone and in its own back-up, until you share them."), color = Muted, modifier = Modifier.padding(top = 4.dp))
+                Text(tr("Next, Android asks for your location. Choose Precise, so the map can show where you are."), color = Muted, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("A phone can break or run empty. On serious routes, also carry a paper map and compass."), color = Muted, modifier = Modifier.padding(top = 8.dp))
             }
         }
-        Button({ pick?.let(done) }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp).navigationBarsPadding(), enabled = pick != null) { Text("Continue") }
+        Button({ pick?.let(done) }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp).navigationBarsPadding(), enabled = pick != null) { Text(tr("Continue")) }
     }
 }
 
@@ -88,32 +89,32 @@ fun GuideScreen() {
     val level = v.level; val shown = g.articles.filter { level == null || level in it.levels }
     val first = level?.let { l -> g.start.getValue(l).mapNotNull { id -> shown.find { it.id == id } } }.orEmpty()
     val rest = shown.filter { !it.urgent && it !in first }
-    Page("Guide", "Works offline, checked ${g.checked}") {
+    Page(tr("Guide"), tr("Works offline, checked {0}", g.checked)) {
         // Outside the list, so it stays in reach and you see the pages below it change.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (Experience.entries + null).forEach { e ->
-                FilterChip(level == e, { v.level = e; scope.launch { v.list.scrollToItem(0) } }, { Text(when (e) { Experience.NEW -> "New"; Experience.REGULAR -> "Regular"; Experience.ALPINE -> "Mountaineer"; null -> "Everything" }) })
+                FilterChip(level == e, { v.level = e; scope.launch { v.list.scrollToItem(0) } }, { Text(when (e) { Experience.NEW -> tr("New"); Experience.REGULAR -> tr("Regular"); Experience.ALPINE -> tr("Mountaineer"); null -> tr("Everything") }) })
             }
         }
         LazyColumn(state = v.list, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             // What you need in a hurry always comes first, but small enough to see the rest.
             item(key = "urgent") { Card2 {
-                Text("In an emergency", fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                Text(tr("In an emergency"), fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                 FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     g.articles.filter { it.urgent }.forEach { a -> AssistChip({ go.open(Over.Read(a.id)) }, { Text(a.title) }, leadingIcon = { Icon(icon(a.id), null, Modifier.size(18.dp), tint = Danger) }, colors = AssistChipDefaults.assistChipColors(labelColor = Paper)) }
                 }
             } }
             if (first.isNotEmpty()) {
-                item(key = "start") { Head(when (level!!) { Experience.NEW -> "Your first hikes"; Experience.REGULAR -> "For longer treks"; Experience.ALPINE -> "For rock, snow and ice" }) }
+                item(key = "start") { Head(when (level!!) { Experience.NEW -> tr("Your first hikes"); Experience.REGULAR -> tr("For longer treks"); Experience.ALPINE -> tr("For rock, snow and ice") }) }
                 items(first, key = { it.id }) { a -> PageRow(a, first.indexOf(a) + 1) { go.open(Over.Read(a.id)) } }
             }
-            item(key = "tools") { Head("Lists and rules") }
-            item(key = "packing") { Entry("Packing lists", packedText(packed)) { go.open(Over.Packing) } }
-            item(key = "laws") { Entry("Camping rules", "${Outdoors.laws.all.size} countries, with sources") { go.open(Over.Laws(Outdoors.lawsAt(null))) } }
+            item(key = "tools") { Head(tr("Lists and rules")) }
+            item(key = "packing") { Entry(tr("Packing lists"), packedText(packed)) { go.open(Over.Packing) } }
+            item(key = "laws") { Entry(tr("Camping rules"), tr("{0} countries, with sources", Outdoors.laws.all.size)) { go.open(Over.Laws(Outdoors.lawsAt(null))) } }
             if (level == null) rest.groupBy { it.group }.forEach { (group, list) ->
                 item(key = "g$group") { Head(group) }; items(list, key = { it.id }) { a -> PageRow(a) { go.open(Over.Read(a.id)) } }
-            } else if (rest.isNotEmpty()) { item(key = "more") { Head("Also useful") }; items(rest, key = { it.id }) { a -> PageRow(a) { go.open(Over.Read(a.id)) } } }
-            item { Text("Short summaries, not a course or medical advice. Practise the serious parts with people who know them.", color = Muted, modifier = Modifier.padding(top = 8.dp)) }
+            } else if (rest.isNotEmpty()) { item(key = "more") { Head(tr("Also useful")) }; items(rest, key = { it.id }) { a -> PageRow(a) { go.open(Over.Read(a.id)) } } }
+            item { Text(tr("Short summaries, not a course or medical advice. Practise the serious parts with people who know them."), color = Muted, modifier = Modifier.padding(top = 8.dp)) }
         }
     }
 }
@@ -127,7 +128,7 @@ private fun PageRow(a: Article, step: Int? = null, open: () -> Unit) = Surface(o
 }
 fun packedText(packed: Set<String>): String {
     val lists = Outdoors.guide.packs.filter { p -> p.id == "day" || p.items.any { it.id in packed } }
-    return "${lists.sumOf { p -> p.items.count { it.id in packed } }} of ${lists.sumOf { it.items.size }} packed"
+    return tr("{0} of {1} packed", lists.sumOf { p -> p.items.count { it.id in packed } }, lists.sumOf { it.items.size })
 }
 
 @Composable
@@ -145,22 +146,22 @@ fun ArticleScreen(a: Article) {
     val go = LocalGo.current; val ctx = LocalContext.current; val open = GuideView.open
     Page(a.title, a.intro, go.back) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (a.urgent) Button({ go.back(); go.to(Tab.SOS) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(Danger, Paper)) { Text("My position and emergency number") }
+            if (a.urgent) Button({ go.back(); go.to(Tab.SOS) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(Danger, Paper)) { Text(tr("My position and emergency number")) }
             if (a.keys.isNotEmpty()) Card2 {
                 a.keys.forEachIndexed { i, k -> Row(Modifier.padding(top = if (i == 0) 0.dp else 12.dp)) {
                     Icon(if (a.urgent) Icons.Rounded.PriorityHigh else Icons.Rounded.CheckCircle, null, Modifier.size(22.dp), tint = if (a.urgent) Danger else Good); Spacer(Modifier.width(12.dp)); Text(k, style = MaterialTheme.typography.bodyLarge)
                 } }
             }
-            if (a.id == "grades") Card2 { Title("Colours on downloaded maps"); Legend() }
-            if (a.id == "pack") Entry("Open the packing lists", packedText(Prefs.packed.collectAsStateWithLifecycle().value)) { go.open(Over.Packing) }
-            if (!a.urgent) Text("More about it", style = MaterialTheme.typography.titleMedium, color = Muted, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
+            if (a.id == "grades") Card2 { Title(tr("Colours on downloaded maps")); Legend() }
+            if (a.id == "pack") Entry(tr("Open the packing lists"), packedText(Prefs.packed.collectAsStateWithLifecycle().value)) { go.open(Over.Packing) }
+            if (!a.urgent) Text(tr("More about it"), style = MaterialTheme.typography.titleMedium, color = Muted, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
             a.parts.forEach { p ->
                 if (a.urgent) Card2 { Title(p.title); Points(p.points) }
                 else { val id = "${a.id}/${p.title}"; Fold(p.title, open[id] == true, { open[id] = it }) { Points(p.points) } }
             }
             val next = Prefs.options.collectAsStateWithLifecycle().value.experience.let { e -> GuideView.level ?: e }?.let { Outdoors.guide.start.getValue(it) }?.let { l -> l.getOrNull(l.indexOf(a.id) + 1).takeIf { a.id in l } }?.let(Outdoors.guide::article)
             if (next != null) OutlinedButton({ go.back(); go.open(Over.Read(next.id)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Next: ${next.title}") }
-            if (a.sources.isNotEmpty()) Fold("Sources, checked ${Outdoors.guide.checked}", open["${a.id}/sources"] == true, { open["${a.id}/sources"] = it }) {
+            if (a.sources.isNotEmpty()) Fold(tr("Sources, checked {0}", Outdoors.guide.checked), open["${a.id}/sources"] == true, { open["${a.id}/sources"] = it }) {
                 a.sources.forEach { s -> TextButton({ open(ctx, s.url) }, contentPadding = PaddingValues(0.dp)) { Text(s.title) } }
             }
             Spacer(Modifier.height(16.dp))
@@ -171,7 +172,7 @@ fun ArticleScreen(a: Article) {
 @Composable
 private fun Fold(title: String, open: Boolean, set: (Boolean) -> Unit, content: @Composable ColumnScope.() -> Unit) = Surface(Modifier.fillMaxWidth(), color = Panel, contentColor = Paper, shape = MaterialTheme.shapes.large) {
     Column {
-        Row(Modifier.fillMaxWidth().toggleable(open, role = Role.Button, onValueChange = set).semantics { stateDescription = if (open) "Open" else "Closed" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().toggleable(open, role = Role.Button, onValueChange = set).semantics { stateDescription = if (open) tr("Expanded") else tr("Collapsed") }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold); Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Muted)
         }
         if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), content = content)
@@ -182,7 +183,7 @@ private fun Fold(title: String, open: Boolean, set: (Boolean) -> Unit, content: 
 fun PackingScreen() {
     val go = LocalGo.current; val packed by Prefs.packed.collectAsStateWithLifecycle(); val packs = Outdoors.guide.packs
     var at by remember { mutableStateOf("day") }; val p = packs.first { it.id == at }
-    Page("Packing lists", packedText(packed), go.back) {
+    Page(tr("Packing lists"), packedText(packed), go.back) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             item { Choices(packs.map { it.id }, at, { id -> packs.first { it.id == id }.title }) { at = it } }
             item { Text(p.detail, color = Muted) }
@@ -195,7 +196,7 @@ fun PackingScreen() {
                     }
                 }
             }
-            if (packed.isNotEmpty()) item { TextButton({ Prefs.pack(emptySet()) }) { Text("Untick everything for a new trek") } }
+            if (packed.isNotEmpty()) item { TextButton({ Prefs.pack(emptySet()) }) { Text(tr("Untick everything for a new trek")) } }
         }
     }
 }

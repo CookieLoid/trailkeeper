@@ -63,6 +63,11 @@ class CoreTest {
         assertEquals(OffRouteDetector.Event.BACK, d.update(10.0, 10f))
     }
 
+    @Test fun `you cannot leave a route you have not reached yet`() {
+        val d = OffRouteDetector(50.0); repeat(5) { assertEquals(OffRouteDetector.Event.NONE, d.update(900.0, 10f)) }; assertFalse(d.reached); d.update(20.0, 10f); assertTrue(d.reached); d.update(200.0, 10f); assertEquals(OffRouteDetector.Event.LEFT, d.update(200.0, 10f))
+        val again = OffRouteDetector(50.0, true); again.update(900.0, 10f); assertEquals(OffRouteDetector.Event.LEFT, again.update(900.0, 10f))
+    }
+
     @Test fun `track survives a write cut off halfway`() {
         val f = File.createTempFile("track", ".csv")
         TrackJournal(f).use { it.append(at(0.0).copy(time = 1), 5f, 1); it.append(at(10.0).copy(time = 2), 5f, 2) }
@@ -122,9 +127,9 @@ class CoreTest {
     @Test fun `reading while lying on your back stays on`() {
         val a = ScreenAttention(true); a.touch(0); a.hold(0, 40_000, 0f, 3f, -9f, 0.3f); a.tick(40_000); assertTrue(a.looking)
     }
-    @Test fun `tap only mode ignores every sensor`() {
+    @Test fun `switched off it ignores every sensor`() {
         val a = ScreenAttention(false); a.touch(0); a.proximity(true, 1); a.hold(0, 90_000, 0f, 0f, -9.8f, 0f); a.tick(90_000)
-        assertTrue(a.looking); a.dim(); a.hold(90_000, 95_000, 0f, 6f, 7.5f, 1f); assertFalse(a.looking); a.touch(95_000); assertTrue(a.looking)
+        assertTrue(a.looking)
     }
 
     @Test fun `map list is read from the server page`() {

@@ -46,9 +46,9 @@ class PlanWeatherTest {
         fun len(l: Level) = (r.route(a, b, l) as RouteResult.Found).leg.let { g -> assertTrue(g.points.all { it.ele != null }); g.hardest to g.points.zipWithNext { x, y -> distanceM(x, y) }.sum() }
         val easy = len(Level.EASY); val mid = len(Level.MOUNTAIN)
         println("easy $easy mountain $mid"); assertEquals(1, easy.first); assertEquals(2, mid.first); assertTrue(easy.second > mid.second + 3000)
-        assertEquals(RouteResult.Missing(listOf("E5_N50")), r.route(GeoPoint(50.2, 5.6), GeoPoint(50.21, 5.61), Level.EASY))
+        assertEquals(RouteResult.Missing(listOf("E5_S55")), r.route(GeoPoint(-50.2, 5.6), GeoPoint(-50.21, 5.61), Level.EASY))
         // A summit only reached by harder paths must be refused or flagged, never passed off as easy.
         val top = r.route(a, GeoPoint(46.4958, 7.7718), Level.EASY); println("high target: ${(top as? RouteResult.Found)?.leg?.hardest ?: top}")
-        assertTrue(top is RouteResult.Failed || (top as RouteResult.Found).leg.hardest > 1)
+        assertTrue(top == RouteResult.NoPath || (top as RouteResult.Found).leg.hardest > 1)
     }
 }

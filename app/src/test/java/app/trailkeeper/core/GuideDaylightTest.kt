@@ -54,10 +54,10 @@ class GuideDaylightTest {
     }
 
     @Test fun unitsForEveryone() {
-        assertEquals("574 m", Format.distance(574.0)); assertEquals("4.4 km", Format.distance(4400.0)); assertEquals("-10 °C", Format.temp(-10.0))
+        assertEquals("574\u00a0m", Format.distance(574.0)); assertEquals("4.4\u00a0km", Format.distance(4400.0)); assertEquals("-10\u00a0°C", Format.temp(-10.0))
         Format.imperial = true
-        assertEquals("328 ft", Format.distance(100.0)); assertEquals("2.7 mi", Format.distance(4400.0)); assertEquals("696 ft", Format.height(212.0))
-        assertEquals("14 °F", Format.temp(-10.0)); assertEquals("37 mph", Format.speed(60.0))
+        assertEquals("328\u00a0ft", Format.distance(100.0)); assertEquals("2.7\u00a0mi", Format.distance(4400.0)); assertEquals("696\u00a0ft", Format.height(212.0))
+        assertEquals("14\u00a0°F", Format.temp(-10.0)); assertEquals("37\u00a0mph", Format.speed(60.0))
     }
     @Test fun directionsInWords() {
         val a = GeoPoint(50.0, 5.0)

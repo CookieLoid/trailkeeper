@@ -117,5 +117,5 @@ for name, side in (('a', 2048), ('b', 8192)):
         for x in range(side // 512):
             t = img[y * 512:y * 512 + 512, x * 512:x * 512 + 512]
             if t.min() > 249: continue                    # open sea and plains
-            p = ASSETS / f'relief/{name}_{x}_{y}.webp'; Image.fromarray(t.round().astype(np.uint8)).convert('RGB').save(p, quality=80, method=6); total += p.stat().st_size
+            p = ASSETS / f'relief/{name}_{x}_{y}.webp'; Image.fromarray(t.round().astype(np.uint8)).convert('RGB').save(p, quality=62, method=6); total += p.stat().st_size
 print('relief', len(list((ASSETS / 'relief').glob('*.webp'))), 'pictures', total)

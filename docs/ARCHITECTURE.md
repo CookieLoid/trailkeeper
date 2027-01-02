@@ -1,6 +1,6 @@
 # How Trailkeeper works
 
-Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fits every phone.
+Native Kotlin and Compose, about 6,500 lines, no native libraries, so one APK fits every phone.
 
 | Folder | What it does |
 |---|---|
@@ -9,7 +9,8 @@ Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fi
 | `track/` | GPS, the running trek (`Session`) and the foreground service |
 | `power/` | Screen dimming, compass and the optional face check |
 | `ui/` | Screens. `MapSurface` owns the map view |
-| `tools/` | Scripts that make `spots.bin`, `laws.json` and `guide.json` |
+| `assets/lang/` | The Dutch, French and German texts |
+| `tools/` | Scripts that make `spots.bin`, `tall.bin`, `landmarks.pack`, `places.bin`, `laws.json` and `guide.json`, and `lang.py`, which checks the translations |
 
 ## How the parts work together
 
@@ -57,22 +58,41 @@ Native Kotlin and Compose, about 4,000 lines, no native libraries, so one APK fi
 - After a zoom, online squares appear together once they are all there. On a slow connection they show one by one after four seconds.
 - The hills in the app (`relief/`) are too coarse from zoom 7 on. There `Slopes` fetches sharp ones for the screen, under the same rules as the online map, and keeps them.
   Without them, zoom 8 and 9 show no hills at all: a grey blur is worse than nothing.
+- **Two looks** for downloaded maps, both in `style.zip`: `Elevate.xml` (calm, made by `build_style.py`) and `Landmarks.xml` (made by `build_landmarks.py`, our own rules with
+  Elevate symbols in one ink colour). In the landmark look a thing keeps its colour at every zoom level and only more detail appears. After changing either, run
+  `build_style.py`, then `build_landmarks.py`, then `build_symbols.py`. The overview and `world-landmarks.xml` use the same colours.
+- **Paper and Garmin**: `Exporter` makes both from the downloaded maps, without internet. `Sheets.kt` divides an area or route over sheets or Garmin pictures, `MapPainter` draws
+  map squares apart from the screen, and `Pdf` writes the file. Every square is laid on the UTM grid, so distances on paper are exact. Never use OpenTopoMap here: it forbids
+  bulk downloads. `GarminMap` holds Garmin's limits: pictures of 1024 by 1024 dots, 100 on older devices and 500 on newer ones. Those numbers come from users and other map
+  makers, as Garmin's own page could not be read. An inReach without a map screen gets the route as at most 200 points.
+- Tapping a symbol: `WhatIs` reads the squares under the finger from the map file, and `Symbols` decides which symbol the style gives them. `symbols.json` is made by
+  `tools/build_symbols.py`, which takes the conditions from the style, so run it after `build_style.py`. The meanings are ours and live in that script.
 - `overview.bin` and `relief/` are made by `tools/build_overview.py` from Natural Earth. The colours of the overview, `world.xml` and `style.zip` belong together.
 - A country map is empty in part of its rectangle. `MapCoverage` reads from the file's index where it really has something, also for the route check.
 - The dark map has no relief: swapping light and dark would turn valleys into ridges. Both looks keep their own drawn squares.
-- `PlanEditor` holds every change to a drawn route as a pure function. It only works out the stretches that change, and a failure leaves the old plan alone.
+- **Drawing a route.** `Plan` holds the points and every change as a pure function, `Planner` finds the paths and keeps undo steps and a draft that survives a restart. A point is on
+  the map the moment you lift your finger; the path follows. Only stretches that change are worked out again. Where there is no path the line stays straight, dashed and orange, and the
+  app says so: never hide that. `PlanTouch` in `MapSurface` decides between tapping, dragging a point, bending the line and moving the map.
+- **Heights.** `Profile` smooths small bumps away before it counts climbs, so the numbers on the map, the list and the route page are the same. It is also what colours the steepness.
+- **Off the route** only gives an alarm once you have been on it (`OffRouteDetector.reached`). On your way to the start there is nothing to warn about.
+- **Languages.** The English text is the key: `tr("Draw a route")`. Put changing parts in as `{0}`, never with `$`. Texts are in `<lang>.json`, the guide and rules in `<lang>-content.json`. After a
+  change, run `python tools/lang.py check`. A missing text shows in English.
+- **Back-up.** `Archive` is a zip with plain GPX and CSV files, so it can be read without the app. Restoring adds what is missing and never replaces. `PhoneBackup` gives the same files to Android,
+  without maps, which are too large and can be downloaded again.
+- **Search.** `places.bin` is made by `tools/build_places.py` from GeoNames. It takes tens of megabytes of memory, so it is
+  only loaded while you search and Android may take it back. `Search.onMap` adds the small names from your downloaded map around where you look.
 - A guide page starts with a few short lines (`KEYS`). The rest folds open, but emergency pages never hide a step.
 - The proximity sensor alone never dims the screen while you use the phone, as a hand can cover it. The rules are in `ScreenAttention`.
 - `app/libs/brouter-1.7.11-core.jar` is the official BRouter 1.7.11 jar with only the routing classes. The profile and `lookups.dat` must come from the same release.
 - BRouter can use a path above the chosen difficulty when there is no other way, so `Routing.grade` checks every result.
-- `style.zip` is made from `tools/Elevate-5.7.zip` by `tools/build_style.py`: marked routes get one colour that thins as you zoom out. Do not edit it by hand.
+- `style.zip` starts from `tools/Elevate-5.7.zip` and `tools/build_style.py`: marked routes get one colour that thins as you zoom out. Do not edit it by hand.
   Maps and style may not be sold (CC BY-NC-SA).
 - Safety facts live in `tools/build_guide.py` with their sources. No source, no fact. In `laws.json`, never raise `confidence` without an official source.
 - `signing/` is never committed. Losing that key means users must uninstall to update.
 
 ## Tests
 
-The routing tests on real trails need real data and are skipped without it: download `E5_N45.rd5` (about 250 MB) from https://brouter.de/brouter/segments4/ and
+The routing tests on real trails need real data and are skipped without it: download `E5_N45.rd5` and `E5_N50.rd5` (about 250 MB each) from https://brouter.de/brouter/segments4/ and
 set `TREK_SEGMENTS` to its folder. The relief test needs `N45E006.hgt.gz` (17 MB) from https://s3.amazonaws.com/elevation-tiles-prod/skadi/N45/ in the folder `TREK_DEM`. The coverage test needs the unpacked
 `Belgium_oam.osm.map` in the folder `TREK_MAPS`.
 

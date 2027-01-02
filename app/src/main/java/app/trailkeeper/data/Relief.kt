@@ -34,14 +34,13 @@ object Relief {
     /** Enough for the whole Alps, but it keeps a map of half a continent from filling the phone. */
     private const val PER_MAP = 60
     lateinit var dir: File; private set
-    private lateinit var part: File
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var work: kotlinx.coroutines.Job? = null
     /** The squares the map may draw. It grows in steps, because every change means drawing the map again. */
     val ready = MutableStateFlow<Set<String>>(emptySet())
     val state = MutableStateFlow(State())
 
-    fun init(c: Context) { val base = c.getExternalFilesDir(null) ?: c.filesDir; dir = File(base, "relief").apply { mkdirs() }; part = File(base, "relief.part") }
+    fun init(c: Context) { val base = c.getExternalFilesDir(null) ?: c.filesDir; dir = File(base, "relief").apply { mkdirs() } }
     private fun have() = dir.listFiles().orEmpty().filter { it.extension == "hgt" && it.length() == Hills.BYTES }.map { it.nameWithoutExtension }.toSet()
     fun scan() { ready.value = have() }
     /** Leaves out squares where the map is empty. */
@@ -74,7 +73,20 @@ object Relief {
         }
     }
 
+    private val open = object : java.util.LinkedHashMap<String, java.nio.ShortBuffer>(8, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, java.nio.ShortBuffer>) = size > 4 }
+    /** The height of a place, from the squares on this phone. Null where there is none. */
+    fun height(p: GeoPoint): Double? {
+        val cell = Hills.at(p)
+        val b = synchronized(open) { open[cell] ?: File(dir, "$cell.hgt").takeIf { it.length() == Hills.BYTES }?.let { f -> runCatching { java.io.RandomAccessFile(f, "r").use { it.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, Hills.BYTES).asShortBuffer() } }.getOrNull() }?.also { open[cell] = it } } ?: return null
+        return Hills.height(b, p)
+    }
+    /** The squares a route needs for its heights and that are not on this phone. */
+    fun missing(points: List<GeoPoint>) = points.map(Hills::at).distinct().filter { !File(dir, "$it.hgt").exists() }
+    /** Gets heights for a route outside your maps, when you ask for it. */
+    suspend fun get(cells: List<String>): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) { cells.all { c -> try { fetch(c); true } catch (e: CancellationException) { throw e } catch (e: Exception) { false } }.also { ready.value = have() } }
+
     private suspend fun fetch(cell: String) {
+        val part = File(dir.parentFile, "relief-$cell.part")
         val job = coroutineContext; val con = URL(Hills.url(cell)).openConnection() as HttpURLConnection
         try {
             con.connectTimeout = 10_000; con.readTimeout = 15_000; con.setRequestProperty("User-Agent", "OfflineHikingMap/1.0 (Android)")

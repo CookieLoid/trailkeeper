@@ -37,7 +37,7 @@ class ScreenWatcher(private val activity: Activity) : SensorEventListener {
     private val _looking = MutableStateFlow(true)
     val looking: StateFlow<Boolean> = _looking
     /** Why the screen last went dark, shown in Settings. */
-    val lastDark = MutableStateFlow<String?>(null)
+    val lastDark = MutableStateFlow<ScreenAttention.Reason?>(null)
     val heading = MutableStateFlow<Float?>(null)
     private var headingOn = false
     /** Cheaper phones have no gyroscope, but usually still a compass. Without either, the arrow follows your walking direction. */
@@ -76,7 +76,6 @@ class ScreenWatcher(private val activity: Activity) : SensorEventListener {
         onMap = map; stayOn = sos; gps = position; compass = direction; attention.touch(now()); optionsChanged()
     }
     fun touched() { attention.touch(now()); publish() }
-    fun dim() { attention.dim(); publish() }
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -94,7 +93,7 @@ class ScreenWatcher(private val activity: Activity) : SensorEventListener {
         val on = attention.looking
         if (!force && on == _looking.value) return
         _looking.value = on
-        if (!on) lastDark.value = attention.reason.label
+        if (!on) lastDark.value = attention.reason
         // This lets Android switch the panel off by itself when covered, so only hold it once you stopped looking.
         if (!on && auto && running) { if (proximityLock?.isHeld == false) proximityLock.acquire() } else if (proximityLock?.isHeld == true) proximityLock.release()
         val w = activity.window

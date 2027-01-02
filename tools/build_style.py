@@ -4,6 +4,7 @@ Usage: python tools/build_style.py <original Elevate.zip>  (openandromaps.org, E
 Elevate gives marked routes another colour, width and choice of routes at almost every zoom level, and draws them thickest when you zoom out.
 Here a marked route has one colour everywhere. It gets thinner as you zoom out, and small routes make way for long ones.
 """
+from transport import SHAPES, stop
 import pathlib, re, sys, zipfile
 import xml.etree.ElementTree as ET
 
@@ -38,6 +39,11 @@ def routes(old):
     out.append(re.match(r'<rule[^>]*>', node).group(0) + node[near:block(node, near)].replace('zoom-min="15"', 'zoom-min="14"').replace('#009900', '#' + ROUTE) + '</rule>')
     return '\n'.join(out + ['</rule>'])
 
+def pt(name, data):
+    i = name.split('/s_')[-1][:-4]
+    if not name.startswith('ele-res/') or i not in SHAPES: return data
+    return stop(i, next(c for c in re.findall(r'(?:fill|stroke)="(#\w{6})"', data.decode('utf8')) if c.lower() != '#ffffff')).encode('utf8')
+
 src = pathlib.Path(sys.argv[1]); out = pathlib.Path(__file__).parent.parent / 'app/src/main/assets/style.zip'
 with zipfile.ZipFile(src) as z:
     x = z.read('Elevate.xml').decode('utf8'); a = x.index('<rule cat="h_routes"'); x = x[:a] + routes(x[a:block(x, a)]) + x[block(x, a):]
@@ -55,13 +61,15 @@ with zipfile.ZipFile(src) as z:
     a = x.index('<rule cat="emergency" e="any" k="*" v="*" zoom-min="9">'); end = block(x, a); town = x[a:end]
     for v in ('pharmacy', 'doctors', 'clinic', 'defibrillator'): town = re.sub(rf'(v="[^"]*{v}[^"]*" zoom-min=")1[45]"', r'\g<1>16"', town)
     x = x[:a] + town + x[end:]
+    # Stops and stations are plain dots in Elevate. The drawings from transport.py need a little more room.
+    for tag in set(re.findall(r'<symbol[^>]*/s_pt_[^>]*>', x)): x = x.replace(tag, re.sub(r'symbol-height="(8|12)"', lambda m: f'symbol-height="{14 if m[1] == "8" else 17}"', tag))
     ET.fromstring(x.encode('utf8'))
-    note = ('This map style is Elevate 5.7 by Tobias Kuehn (openandromaps.org), changed for Trailkeeper: marked hiking routes and painted signs are drawn differently.\n'
+    note = ('This map style is Elevate 5.7 by Tobias Kuehn (openandromaps.org), changed for Trailkeeper: marked hiking routes and painted signs are drawn differently, and stops and stations have their own pictures.\n'
             'Licence of this changed version: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 only. The commercial licence in read_me_elevate.txt is for the original.\n')
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as o:
         for i in z.infolist():
             if i.is_dir() or i.filename == 'Elements.xml': continue
             n = zipfile.ZipInfo(i.filename, (2026, 12, 30, 0, 0, 0)); n.compress_type = zipfile.ZIP_DEFLATED
-            o.writestr(n, x.encode('utf8') if i.filename == 'Elevate.xml' else z.read(i.filename))
+            o.writestr(n, x.encode('utf8') if i.filename == 'Elevate.xml' else pt(i.filename, z.read(i.filename)))
         n = zipfile.ZipInfo('CHANGES.txt', (2026, 12, 30, 0, 0, 0)); o.writestr(n, note)
 print(out, out.stat().st_size)

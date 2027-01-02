@@ -147,12 +147,12 @@ art('water', BEFORE, 'Water', 'How much to take, and how to make it safe.', ALL,
  ('On the map', ['Downloaded maps show springs and drinking water. They can be dry or wrongly mapped, so do not depend on a single one.']))
 art('phone', BEFORE, 'Make your phone last', 'GPS needs no signal. Searching for signal is what drains a phone in the mountains.', ALL, [],
  ('At home', ['Download the map and trail data, then test them in flight mode.', 'Open Prepare and fix everything in red.', 'Charge to 100% and pack a power bank with its cable.']),
- ('On the way', ['Turn on flight mode and battery saver. GPS and recording keep working on nearly all phones, so test yours first.', 'Tap the moon on the map, or put the phone away. The screen uses the most power.',
+ ('On the way', ['Turn on flight mode and battery saver. GPS and recording keep working on nearly all phones, so test yours first.', 'Use the dark map with the moon button, and put the phone away between checks. The screen uses the most power.',
    'On long treks, set GPS to "Long life" in Settings.', 'In the cold, carry the phone close to your body.']),
  ('Remember', ['Turn flight mode off to call for help.', 'A phone can break, get wet or run empty. On serious routes, also carry a paper map and a compass.']))
 art('navigate', TRAIL, 'Find your way with this app', 'What you see on the map and what it does by itself.', [N, R], [],
  ('On the map', ['Blue line: the route you follow. Orange line: where you walked. Orange dot: you, with an arrow for the way the phone points.', 'A grey dot is an old position. Wait for a new one under open sky.',
-   'Tap the target button to go back to your position. Hold a finger on any place to plan a route there.']),
+   'Tap a symbol or a trail to see what it is. All symbols are under the map button, in Map symbols.', 'Tap the target button to go back to your position. Hold a finger on any place to plan a route there.']),
  ('While you follow a route', ['The top card shows what is left and when you will arrive, with breaks.', 'The phone buzzes when you leave the route, also with the screen off. That can take a minute or more, so look at the map at each junction too.']),
  ('Recording', ['Start recording when you leave. It is saved as you go, so a crash or an empty battery does not lose your trek.', 'Afterwards you find it under Routes, ready to share or upload.']))
 art('nature', TRAIL, 'Nature, animals and cattle', 'Leave the place as you found it.', ALL, ['lnt', 'cows', 'yellow'],

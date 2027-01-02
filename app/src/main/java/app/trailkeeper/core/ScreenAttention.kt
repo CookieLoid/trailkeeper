@@ -8,9 +8,10 @@ import kotlin.math.sqrt
  * phone is held. It has no Android code in it, so every rule can be tested.
  */
 class ScreenAttention(var automatic: Boolean, var idleMs: Long = 60_000) {
-    enum class Reason(val label: String) {
-        TOUCH("you touched it"), PICKED_UP("you picked it up"), COVERED("the proximity sensor was covered"), FACE_DOWN("the phone was face down"),
-        HANGING("the phone was hanging down"), PUT_DOWN("the phone was lying flat and still"), IDLE("there was no touch for a while"), MANUAL("you tapped the moon button")
+    enum class Reason(private val text: String) {
+        TOUCH(key("you touched it")), PICKED_UP(key("you picked it up")), COVERED(key("the proximity sensor was covered")), FACE_DOWN(key("the phone was face down")),
+        HANGING(key("the phone was hanging down")), PUT_DOWN(key("the phone was lying flat and still")), IDLE(key("there was no touch for a while"));
+        val label get() = tr(text)
     }
 
     var looking = true; private set
@@ -27,7 +28,6 @@ class ScreenAttention(var automatic: Boolean, var idleMs: Long = 60_000) {
     private var gx = 0f; private var gy = 0f; private var gz = 0f; private var primed = false
 
     fun touch(now: Long) { lastSeen = now; lastTouch = now; stillSince = null; poseBadSince = null; set(true, Reason.TOUCH) }
-    fun dim() { armed = false; set(false, Reason.MANUAL) }
     /** The optional camera check saw a face. */
     fun faceSeen(now: Long) { lastSeen = now }
 

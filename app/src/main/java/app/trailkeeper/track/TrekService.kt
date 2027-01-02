@@ -13,6 +13,7 @@ import androidx.core.app.ServiceCompat
 import app.trailkeeper.MainActivity
 import app.trailkeeper.R
 import app.trailkeeper.core.Format
+import app.trailkeeper.core.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,24 +32,24 @@ class TrekService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        nm.createNotificationChannel(NotificationChannel("trek", "Trek in progress", NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel("alert", "Route alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel("trek", tr("Trek in progress"), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel("alert", tr("Route alerts"), NotificationManager.IMPORTANCE_HIGH).apply {
             enableVibration(true); vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 500); setBypassDnd(true)
         })
         try {
             ServiceCompat.startForeground(this, 1, ongoing(Session.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: Exception) {
             // Android can refuse this after restarting the app by itself. Say so instead of failing silently.
-            nm.notify(3, base("alert").setContentTitle("Trek paused").setContentText("Tap to carry on recording.").setAutoCancel(true).build())
+            nm.notify(3, base("alert").setContentTitle(tr("Trek paused")).setContentText(tr("Tap to carry on recording.")).setAutoCancel(true).build())
             stopSelf(); return
         }
         nm.cancel(3); nm.cancel(4)
-        Session.paused = { nm.notify(4, base("trek").setContentTitle("Route alerts paused").setContentText("No movement along your route. Tap to turn them back on.").setAutoCancel(true).build()) }
+        Session.paused = { nm.notify(4, base("trek").setContentTitle(tr("Route alerts paused")).setContentText(tr("No movement along your route. Tap to turn them back on.")).setAutoCancel(true).build()) }
         Session.serviceRunning(true)
         Session.alert = { off, where ->
             nm.notify(2, base("alert").setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true).setTimeoutAfter(if (off) 0 else 20_000)
-                .setContentTitle(if (off) "You have left the route" else "Back on the route")
-                .setContentText(if (off) "The route is $where. Tap to see the map." else "Carry on.").build())
+                .setContentTitle(if (off) tr("You have left the route") else tr("Back on the route"))
+                .setContentText(if (off) tr("The route is {0}. Tap to see the map.", where) else tr("Carry on.")).build())
         }
         // Updating the notification costs power, so only do it every 100 metres.
         scope.launch {
@@ -67,6 +68,6 @@ class TrekService : Service() {
         PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
 
     private fun ongoing(s: SessionState): Notification = base("trek").setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
-        .setContentTitle(if (s.recording) "Recording · ${Format.distance(s.distanceM)}" else "Following your route")
-        .setContentText(s.progress?.let { "${Format.distance(it.remainingM)} to go" } ?: s.route?.name).build()
+        .setContentTitle(if (s.recording) tr("Recording · {0}", Format.distance(s.distanceM)) else tr("Following your route"))
+        .setContentText(s.progress?.takeIf { s.reached }?.let { tr("{0} to go", Format.distance(it.remainingM)) } ?: s.route?.name).build()
 }

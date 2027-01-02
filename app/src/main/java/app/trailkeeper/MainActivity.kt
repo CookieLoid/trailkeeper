@@ -1,5 +1,7 @@
 package app.trailkeeper
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -26,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.trailkeeper.core.Format
 import app.trailkeeper.core.GpxException
+import app.trailkeeper.core.PlaceKind
 import app.trailkeeper.data.Job
 import app.trailkeeper.data.Maps
 import app.trailkeeper.data.OnlineMap
@@ -40,6 +43,7 @@ import app.trailkeeper.track.LocationEngine
 import app.trailkeeper.track.Session
 import app.trailkeeper.track.TrekService
 import app.trailkeeper.ui.*
+import app.trailkeeper.core.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -58,7 +62,7 @@ class MainActivity : ComponentActivity() {
     private val surface = lazy(LazyThreadSafetyMode.NONE) { MapSurface(this) }
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (it[Manifest.permission.ACCESS_FINE_LOCATION] == false && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))
-            messages.tryEmit("Allow precise location for Trailkeeper in Android settings")
+            messages.tryEmit(tr("Allow precise location for Trailkeeper in Android settings"))
         watcher.optionsChanged()
     }
 
@@ -98,8 +102,8 @@ class MainActivity : ComponentActivity() {
     }
     private fun import(uri: Uri) = lifecycleScope.launch {
         val r = withContext(Dispatchers.IO) { runCatching { Store.importGpx(uri) } }
-        show(Tab.ROUTES)
-        messages.emit(r.fold({ "Saved ${it.name}, ${Format.distance(it.lengthM)}" }, { if (it is GpxException) it.message!! else "Could not open that file." }))
+        show(Tab.ROUTES); r.getOrNull()?.let { over.add(Over.Route(it.id)) }
+        messages.emit(r.fold({ tr("Saved {0}, {1}", it.name, Format.distance(it.lengthM)) }, { if (it is GpxException) it.message!! else tr("Could not open that file.") }))
     }
     private fun show(t: Tab) { over.clear(); tab = t }
     private val go = Go(::show, { if (over.lastOrNull() != it) over.add(it) }, { over.removeLastOrNull() }, { messages.tryEmit(it) }, ::requestPermissions)
@@ -108,7 +112,7 @@ class MainActivity : ComponentActivity() {
     private fun Root() {
         val looking by watcher.looking.collectAsStateWithLifecycle(); val snack = remember { SnackbarHostState() }
         val o by Prefs.options.collectAsStateWithLifecycle(); val plan by Planner.state.collectAsStateWithLifecycle(); val top = over.lastOrNull(); val welcome = o.experience == null
-        LaunchedEffect(Unit) { launch { messages.collect { snack.showSnackbar(it) } }; Maps.done.collect { snack.showSnackbar("$it is ready to use offline") } }
+        LaunchedEffect(Unit) { launch { messages.collect { snack.showSnackbar(it) } }; Maps.done.collect { snack.showSnackbar(tr("{0} is ready to use offline", it)) } }
         // A finished download is installed on whatever page you are. Nothing runs when nothing is downloading.
         WhileVisible { withContext(Dispatchers.IO) { Maps.poll(); Maps.jobs.map { j -> j.values.any { it !is Job.Failed } }.distinctUntilChanged().collectLatest { while (it) { Maps.poll(); delay(1000) } } } }
         val onMap = tab == Tab.MAP && top == null && !welcome
@@ -117,27 +121,38 @@ class MainActivity : ComponentActivity() {
             watcher.screen(onMap && !plan.active, sos, !welcome && (onMap || sos || (tab == Tab.PREPARE && top == null) || top == Over.Weather), onMap)
         }
         BackHandler(!welcome && (top != null || tab != Tab.MAP)) { if (over.removeLastOrNull() == null) tab = Tab.MAP }
-        CompositionLocalProvider(LocalGo provides go) { BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
+        // While you draw on the map, all of the screen is for that.
+        val drawing = onMap && plan.active
+        // Everything is made again in the new language.
+        key(o.lang) { CompositionLocalProvider(LocalGo provides go) { BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
             // On a phone held sideways, a bar at the bottom would take a quarter of the map.
             val side = maxWidth > maxHeight && maxHeight < 500.dp
             if (welcome) WelcomeScreen { Prefs.choose(it); if (!LocationEngine.allowed()) requestPermissions() }
             else Row {
-                if (side) NavigationRail(containerColor = Ink, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)) {
+                if (side && !drawing) NavigationRail(containerColor = Ink, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)) {
                     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.Center) {
                         Tab.entries.forEach { t -> NavigationRailItem(tab == t, { show(t) }, { Icon(t.icon, null) }, label = { Text(t.label, maxLines = 1) },
                             colors = NavigationRailItemDefaults.colors(selectedIconColor = accent(t), unselectedIconColor = plain(t), unselectedTextColor = plain(t), selectedTextColor = plain(t), indicatorColor = Line)) }
                     }
                 }
                 Scaffold(Modifier.weight(1f), containerColor = Ink, snackbarHost = { SnackbarHost(snack) }, contentWindowInsets = WindowInsets(0), bottomBar = {
-                    if (!side) NavigationBar(containerColor = Ink) {
-                        Tab.entries.forEach { t -> NavigationBarItem(tab == t, { show(t) }, { Icon(t.icon, null) }, label = { Text(t.label, maxLines = 1, softWrap = false) },
+                    if (!side && !drawing) NavigationBar(containerColor = Ink) {
+                        Tab.entries.forEach { t -> NavigationBarItem(tab == t, { show(t) }, { Icon(t.icon, null) }, label = { Text(t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, fontSize = if (Tab.entries.any { it.label.length > 9 }) 11.sp else 12.sp, letterSpacing = 0.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = accent(t), unselectedIconColor = plain(t), unselectedTextColor = plain(t), selectedTextColor = plain(t), indicatorColor = Line)) }
                     }
                 }) { pad -> Box(Modifier.padding(pad)) { when (top) {
                     Over.Settings -> SettingsScreen(watcher)
                     Over.Weather -> WeatherScreen()
                     Over.Maps -> MapsScreen()
+                    Over.Find -> FindScreen(remember { surface.value.center() }, LocationEngine.fix.collectAsStateWithLifecycle().value) { p ->
+                        val s = surface.value; show(Tab.MAP); s.goTo(p.point, if (p.kind == PlaceKind.TOWN) 14 else 15)
+                        if (plan.active) Planner.add(p.point) else { Session.look(null); s.shown = Shown(p.name, p.point, app.trailkeeper.data.Search.about(p), listOf(Format.decimal(p.point.lat, p.point.lon))) }
+                    }
+                    Over.Keep -> KeepScreen()
+                    is Over.Route -> RouteScreen(top.id)
+                    is Over.Trek -> TrekScreen(top.id)
                     Over.Packing -> PackingScreen()
+                    Over.Symbols -> SymbolsScreen()
                     is Over.Laws -> LawsScreen(top.first)
                     is Over.Read -> Outdoors.guide.article(top.article)?.let { ArticleScreen(it) }
                     null -> when (tab) {
@@ -150,7 +165,7 @@ class MainActivity : ComponentActivity() {
                 } } }
             }
             if (!looking) Box(Modifier.fillMaxSize().background(Color.Black))
-        } }
+        } } }
     }
     private fun accent(t: Tab) = if (t == Tab.SOS) Danger else Trail
     private fun plain(t: Tab) = if (t == Tab.SOS) Danger else Paper

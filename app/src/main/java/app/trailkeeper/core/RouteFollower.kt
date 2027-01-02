@@ -75,14 +75,19 @@ class RouteFollower(val points: List<GeoPoint>) {
     }
 }
 
-/** Needs two bad readings in a row, so a single GPS jump does not raise a false alarm. */
-class OffRouteDetector(private val limitM: Double) {
+/**
+ * Needs two bad readings in a row, so a single GPS jump does not raise a false alarm.
+ * You can only leave a route you have been on: until then, [reached] is false and you are still on your way to it.
+ */
+class OffRouteDetector(private val limitM: Double, reached: Boolean = false) {
     enum class Event { NONE, LEFT, BACK }
     var isOff = false; private set
+    var reached = reached; private set
     private var bad = 0
 
     fun update(offsetM: Double, accuracyM: Float): Event {
         if (accuracyM > 60) return Event.NONE
+        if (!reached) { reached = offsetM <= limitM + accuracyM.coerceAtMost(30f); return Event.NONE }
         if (!isOff) {
             bad = if (offsetM > limitM + accuracyM.coerceAtMost(30f)) bad + 1 else 0
             if (bad >= 2) { isOff = true; bad = 0; return Event.LEFT }

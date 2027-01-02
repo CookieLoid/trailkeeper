@@ -18,6 +18,13 @@ object Hills {
     fun at(p: GeoPoint) = name(floor(p.lat).toInt(), floor(p.lon).toInt())
     fun corner(name: String) = GeoPoint(name.substring(1, 3).toInt() * (if (name[0] == 'S') -1.0 else 1.0), name.substring(4, 7).toInt() * (if (name[3] == 'W') -1.0 else 1.0))
 
+    /** The height at [p], from the square it lies in. Between the four nearest points it slopes evenly. */
+    fun height(square: java.nio.ShortBuffer, p: GeoPoint): Double {
+        val x = (p.lon - floor(p.lon)) * (SIDE - 1); val y = (1 - (p.lat - floor(p.lat))) * (SIDE - 1); val i = x.toInt().coerceAtMost(SIDE - 2); val j = y.toInt().coerceAtMost(SIDE - 2); val u = x - i; val v = y - j
+        fun h(r: Int, c: Int) = square.get(r * SIDE + c).toDouble()
+        return (1 - v) * ((1 - u) * h(j, i) + u * h(j, i + 1)) + v * ((1 - u) * h(j + 1, i) + u * h(j + 1, i + 1))
+    }
+
     /** Every square a map touches. A sliver along the edge does not count. */
     fun cells(south: Double, west: Double, north: Double, east: Double): List<String> {
         val e = 0.02

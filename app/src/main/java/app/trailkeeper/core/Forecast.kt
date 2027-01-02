@@ -22,12 +22,12 @@ data class ForecastPlace(val name: String, val ele: Double?, val point: GeoPoint
         val h = hours.filter { it.at > now - 3_600_000 && it.at <= now + forHours * 3_600_000L }
         fun first(text: String, test: (Hour) -> Boolean) = h.firstOrNull(test)?.let { Risk(text, it.at) }
         return listOfNotNull(
-            first("Thunderstorms") { it.code >= 95 },
-            first("Strong gusts, over ${Format.speed(60.0)}") { it.gustKmh >= 60 },
-            first("Heavy rain") { it.rainMm >= 5 },
-            first("Fresh snow") { it.snowCm >= 1 },
-            first("Feels colder than ${Format.temp(-10.0)}") { (it.feels ?: it.temp) <= -10 },
-            first("Freezing, so paths may be icy") { it.temp <= 0 || (ele != null && it.freezingM != null && it.freezingM < ele) },
+            first(tr("Thunderstorms")) { it.code >= 95 },
+            first(tr("Strong gusts, over {0}", Format.speed(60.0))) { it.gustKmh >= 60 },
+            first(tr("Heavy rain")) { it.rainMm >= 5 },
+            first(tr("Fresh snow")) { it.snowCm >= 1 },
+            first(tr("Feels colder than {0}", Format.temp(-10.0))) { (it.feels ?: it.temp) <= -10 },
+            first(tr("Freezing, so paths may be icy")) { it.temp <= 0 || (ele != null && it.freezingM != null && it.freezingM < ele) },
         )
     }
 }
@@ -45,7 +45,7 @@ object Forecast {
     fun places(route: List<GeoPoint>): List<Ask> {
         val top = route.filter { it.ele != null }.maxByOrNull { it.ele!! }
         val out = ArrayList<Ask>()
-        for (a in listOfNotNull(Ask("Start", route.first()), top?.let { Ask("Highest point", it) }, Ask("Finish", route.last())))
+        for (a in listOfNotNull(Ask(key("Start"), route.first()), top?.let { Ask(key("Highest point"), it) }, Ask(key("Finish"), route.last())))
             if (out.none { distanceM(it.point, a.point) < 5000 && Math.abs((it.point.ele ?: 0.0) - (a.point.ele ?: 0.0)) < 200 }) out.add(a)
         return out
     }
@@ -82,8 +82,8 @@ object Forecast {
         })
     }
 
-    fun describe(code: Int) = when (code) {
-        0 -> "Clear"; 1, 2 -> "Some cloud"; 3 -> "Cloudy"; 45, 48 -> "Fog"; in 51..57 -> "Drizzle"; 61, 80 -> "Light rain"; 63, 81 -> "Rain"
-        65, 82 -> "Heavy rain"; 66, 67 -> "Freezing rain"; 71, 77, 85 -> "Light snow"; 73 -> "Snow"; 75, 86 -> "Heavy snow"; in 95..99 -> "Thunderstorm"; else -> "Unknown"
-    }
+    fun describe(code: Int) = tr(when (code) {
+        0 -> key("Clear"); 1, 2 -> key("Some cloud"); 3 -> key("Cloudy"); 45, 48 -> key("Fog"); in 51..57 -> key("Drizzle"); 61, 80 -> key("Light rain"); 63, 81 -> key("Rain")
+        65, 82 -> key("Heavy rain"); 66, 67 -> key("Freezing rain"); 71, 77, 85 -> key("Light snow"); 73 -> key("Snow"); 75, 86 -> key("Heavy snow"); in 95..99 -> key("Thunderstorm"); else -> key("Unknown")
+    })
 }

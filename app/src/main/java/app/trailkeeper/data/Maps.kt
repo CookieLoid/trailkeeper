@@ -8,6 +8,9 @@ import app.trailkeeper.core.GeoPoint
 import app.trailkeeper.core.MapCatalog
 import app.trailkeeper.core.MapCoverage
 import app.trailkeeper.core.MapEntry
+import app.trailkeeper.core.Routing
+import app.trailkeeper.core.key
+import app.trailkeeper.core.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +29,8 @@ import java.util.zip.ZipInputStream
 data class InstalledMap(val file: File, val box: BoundingBox) {
     val title get() = file.nameWithoutExtension.replace('_', ' ').replace('-', ' ')
     val bytes = file.length()
+    /** The squares of trail data you need to plan routes anywhere on this map. */
+    val trails: List<String> by lazy { areas.flatMap { a -> Routing.tiles(GeoPoint(a.south, a.west), GeoPoint(a.north, a.east), -0.02) }.distinct().sorted() }
     private val real = MapCoverage.read(file)
     /** The filled part of the map as rectangles, inside its box. */
     val areas: List<Area> by lazy { (real?.areas ?: listOf(Area(-90.0, -180.0, 90.0, 180.0))).map { Area(maxOf(it.south, box.minLatitude), maxOf(it.west, box.minLongitude), minOf(it.north, box.maxLatitude), minOf(it.east, box.maxLongitude)) } }
@@ -37,7 +42,8 @@ data class InstalledMap(val file: File, val box: BoundingBox) {
 sealed interface Job {
     data class Downloading(val done: Long, val total: Long, val waiting: Boolean) : Job
     data class Unpacking(val percent: Int) : Job
-    data class Failed(val why: String) : Job
+    /** [why] is in English and translated where it is shown, as your language can change meanwhile. */
+    class Failed(val why: String, vararg val args: Any) : Job { val text get() = tr(why, *args) }
 }
 
 object Maps {
@@ -86,9 +92,9 @@ object Maps {
     fun download(e: MapEntry, allowMobile: Boolean) {
         if (Prefs.download(e.file) >= 0) return
         // The zip and the unpacked map are both on the phone for a moment.
-        if (freeBytes() < e.bytes * 23 / 10) { set(e.file, Job.Failed("Not enough free space. This map needs about ${e.bytes * 23 / 10 shr 20} MB while installing.")); return }
+        if (freeBytes() < e.bytes * 23 / 10) { set(e.file, Job.Failed(key("Not enough free space. This map needs about {0} MB while installing."), e.bytes * 23 / 10 shr 20)); return }
         File(zips, e.file).delete()
-        val req = DownloadManager.Request(Uri.parse(e.url)).setTitle("${e.title} map")
+        val req = DownloadManager.Request(Uri.parse(e.url)).setTitle(tr("Map {0}", MapCatalog.local(e.title)))
             .setAllowedOverMetered(allowMobile).setAllowedOverRoaming(false)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setDestinationInExternalFilesDir(ctx, null, "downloads/${e.file}")
@@ -99,9 +105,9 @@ object Maps {
     fun downloadTrails(tile: String, allowMobile: Boolean) {
         val file = "$tile.rd5"
         if (Prefs.download(file) >= 0) return
-        if (freeBytes() < 700L shl 20) { set(file, Job.Failed("Not enough free space. Keep at least 700 MB free.")); return }
+        if (freeBytes() < 700L shl 20) { set(file, Job.Failed(key("Not enough free space. Keep at least 700 MB free."))); return }
         File(zips, file).delete()
-        val req = DownloadManager.Request(Uri.parse("https://brouter.de/brouter/segments4/$file")).setTitle("Trail data $tile")
+        val req = DownloadManager.Request(Uri.parse("https://brouter.de/brouter/segments4/$file")).setTitle(tr("Trail data {0}", tile))
             .setAllowedOverMetered(allowMobile).setAllowedOverRoaming(false)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setDestinationInExternalFilesDir(ctx, null, "downloads/$file")
@@ -111,7 +117,7 @@ object Maps {
         val from = File(zips, file)
         val ok = from.length() > 1000 && (expected <= 0 || from.length() == expected) && from.renameTo(File(segments, file))
         dm.remove(id); Prefs.setDownload(file, null)
-        set(file, if (ok) null else Job.Failed("The trail data arrived incomplete. Please download it again.")); refresh()
+        set(file, if (ok) null else Job.Failed(key("The trail data arrived incomplete. Please download it again."))); refresh()
     }
     fun deleteTrails(tile: String) { scope.launch { File(segments, "$tile.rd5").delete(); refresh() } }
 
@@ -125,12 +131,12 @@ object Maps {
         for ((file, id) in Prefs.downloads()) {
             if (jobs.value[file] is Job.Unpacking) continue
             dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
-                if (!c.moveToFirst()) { Prefs.setDownload(file, null); set(file, Job.Failed("The download was cancelled.")); return@use }
+                if (!c.moveToFirst()) { Prefs.setDownload(file, null); set(file, Job.Failed(key("The download was cancelled."))); return@use }
                 fun long(n: String) = c.getLong(c.getColumnIndexOrThrow(n))
                 when (long(DownloadManager.COLUMN_STATUS).toInt()) {
                     DownloadManager.STATUS_SUCCESSFUL -> if (file.endsWith(".rd5")) placeTrails(file, id, long(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)) else unpack(file, id)
                     DownloadManager.STATUS_FAILED -> {
-                        dm.remove(id); Prefs.setDownload(file, null); set(file, Job.Failed("The download failed. Please try again."))
+                        dm.remove(id); Prefs.setDownload(file, null); set(file, Job.Failed(key("The download failed. Please try again.")))
                     }
                     else -> set(file, Job.Downloading(long(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR), long(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
                         long(DownloadManager.COLUMN_STATUS).toInt() != DownloadManager.STATUS_RUNNING))
@@ -174,7 +180,7 @@ object Maps {
                 dm.remove(id); Prefs.setDownload(file, null); set(file, null); refresh(); done.tryEmit(open(target)?.title ?: file)
             } catch (e: Exception) {
                 part.delete(); dm.remove(id); Prefs.setDownload(file, null)
-                set(file, Job.Failed("This map arrived damaged or could not be saved. Please download it again."))
+                set(file, Job.Failed(key("This map arrived damaged or could not be saved. Please download it again.")))
             } finally { unpackLock.unlock() }
         }
     }

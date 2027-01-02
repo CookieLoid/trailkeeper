@@ -5,31 +5,52 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.trailkeeper.core.Experience
 import app.trailkeeper.core.Format
+import app.trailkeeper.core.Lang
 import app.trailkeeper.core.Level
+import app.trailkeeper.core.Words
+import app.trailkeeper.core.key
+import app.trailkeeper.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 
-enum class GpsMode(val label: String, val detail: String, val intervalMs: Long) {
-    DETAILED("Detailed", "Every 3 seconds", 3_000),
-    BALANCED("Balanced", "Every 10 seconds", 10_000),
-    LONG_LIFE("Long life", "Every 30 seconds", 30_000),
+enum class GpsMode(private val text: String, private val about: String, val intervalMs: Long) {
+    DETAILED(key("Detailed"), key("Every 3 seconds"), 3_000),
+    BALANCED(key("Balanced"), key("Every 10 seconds"), 10_000),
+    LONG_LIFE(key("Long life"), key("Every 30 seconds"), 30_000);
+    val label get() = tr(text); val detail get() = tr(about)
 }
 
-enum class OnlineUse(val label: String) { OFF("Off"), WIFI("Wi-Fi"), ALWAYS("Wi-Fi and mobile") }
+enum class OnlineUse(private val text: String) { OFF(key("Off")), WIFI(key("Wi-Fi")), ALWAYS(key("Wi-Fi and mobile")); val label get() = tr(text) }
 
 /** Extra details on downloaded maps. The ids are switches in the hiking part of the Elevate map style. */
-enum class MapLayer(val label: String, val detail: String, val ids: List<String>) {
-    MARKED("Marked hiking routes", "Highlights routes such as the GR trails.", listOf("elv-h_routes", "elv-h_s_routes")),
-    WAYMARKS("Trail signs", "Shows the painted sign you will see along the way.", listOf("elv-waymarks")),
-    EMERGENCY("Emergency points", "Rescue points, first aid and phones.", listOf("elv-emergency-h")),
-    SURFACES("Path surfaces", "Shows more detail about how rough a path is.", listOf("elv-road_surfaces-h")),
-    BUS("Buses and trains", "Stops and stations to get to or leave a trail.", listOf("elv-pubtrans-h")),
-    FOOD("Restaurants and bars", "Places to eat.", listOf("elv-restaurants-h")),
-    SHOPS("Shops", "Supermarkets and other shops for supplies.", listOf("elv-shops-h")),
-    SIGHTS("Sights", "Viewpoints, castles and museums.", listOf("elv-tourism-h")),
-    CAR("Car details", "Parking and petrol stations.", listOf("elv-car-h")),
-    SPORTS("Sports", "Pitches, pools and ski lifts.", listOf("elv-sports-h"));
-    companion object { val trekking = setOf(MARKED, WAYMARKS, EMERGENCY, BUS, SIGHTS, SHOPS) }
+enum class MapLayer(private val text: String, private val about: String, val ids: List<String>) {
+    MARKED(key("Marked hiking routes"), key("Highlights routes such as the GR trails."), listOf("elv-h_routes", "elv-h_s_routes")),
+    WAYMARKS(key("Trail signs"), key("Shows the painted sign you will see along the way."), listOf("elv-waymarks")),
+    EMERGENCY(key("Emergency points"), key("Rescue points, first aid and phones."), listOf("elv-emergency-h")),
+    SURFACES(key("Path surfaces"), key("Shows more detail about how rough a path is."), listOf("elv-road_surfaces-h")),
+    BUS(key("Buses and trains"), key("Stops and stations to get to or leave a trail."), listOf("elv-pubtrans-h")),
+    FOOD(key("Restaurants and bars"), key("Places to eat."), listOf("elv-restaurants-h")),
+    SHOPS(key("Shops"), key("Supermarkets and other shops for supplies."), listOf("elv-shops-h")),
+    SIGHTS(key("Sights"), key("Viewpoints, castles and museums."), listOf("elv-tourism-h")),
+    CAR(key("Car details"), key("Parking and petrol stations."), listOf("elv-car-h")),
+    SPORTS(key("Sports"), key("Pitches, pools and ski lifts."), listOf("elv-sports-h")),
+    TALL(key("Masts and towers"), key("With their height, also on the online map."), listOf("lm-tall")),
+    POWER(key("Power lines and pipelines"), key("Visible from far away, so good to find out where you are."), listOf("lm-power")),
+    BUILDINGS(key("Buildings"), key("The shape of every house and barn."), listOf("lm-buildings"));
+    val label get() = tr(text); val detail get() = tr(about)
+    /** The calm style draws buildings always and power lines never. */
+    val landmarksOnly get() = this == POWER || this == BUILDINGS
+    companion object { val trekking = entries.toSet() - SURFACES }
+}
+
+/** How downloaded maps look. [file] is a style inside style.zip, and [icons] the folder with its symbols. */
+enum class MapStyle(private val text: String, private val about: String, val file: String, val icons: String, val world: String) {
+    LANDMARKS(key("Landmarks"), key("Strong relief, and everything you can recognise around you: masts, churches, power lines, buildings."), "Landmarks.xml", "lm-res", "world-landmarks.xml"),
+    CALM(key("Calm"), key("Soft colours with the trails in front."), "Elevate.xml", "ele-res", "world.xml");
+    val label get() = tr(text); val detail get() = tr(about)
 }
 
 data class Options(
@@ -43,8 +64,15 @@ data class Options(
     val onlineMap: OnlineUse = OnlineUse.ALWAYS,
     val onlineRoaming: Boolean = false,
     val layers: Set<MapLayer> = MapLayer.trekking,
+    /** Symbols you turned off, as ids of symbols.json. */
+    val hidden: Set<String> = emptySet(),
+    /** Our own landmarks on top of the online map. */
+    val onlineMarks: Boolean = true,
     /** Shaded hills and valleys on downloaded maps. */
     val relief: Boolean = true,
+    val style: MapStyle = MapStyle.LANDMARKS,
+    /** Lines of the worldwide kilometre grid, as on paper maps. */
+    val grid: Boolean = true,
     /** Where you have a downloaded map, it wins from the online one. */
     val ownFirst: Boolean = true,
     val showBivouacs: Boolean = true,
@@ -57,6 +85,11 @@ data class Options(
     /** Null until someone chooses, on the welcome page. */
     val experience: Experience? = null,
     val miles: Boolean = java.util.Locale.getDefault().country in setOf("US", "LR"),
+    val lang: Lang = Lang.phone(),
+    /** The height profile under the route you follow. */
+    val profile: Boolean = true,
+    /** Lets Android keep a copy of your routes and treks in your own Google account, when the phone is set up for that. */
+    val phoneBackup: Boolean = true,
 ) {
     /** Extra explanations for people who are new to this. */
     val tips get() = experience == Experience.NEW
@@ -67,34 +100,49 @@ object Prefs {
     private val _options = MutableStateFlow(Options())
     val options: StateFlow<Options> = _options
 
+    private lateinit var ctx: Context
     fun init(c: Context) {
-        sp = c.getSharedPreferences("options", Context.MODE_PRIVATE)
-        val d = Options()
-        _options.value = Options(
-            sp.getBoolean("autoScreen", d.autoScreen), sp.getBoolean("faceCheck", d.faceCheck),
-            sp.getInt("idleSeconds", d.idleSeconds),
-            GpsMode.entries.find { it.name == sp.getString("gpsMode", null) } ?: d.gpsMode,
-            sp.getInt("offRouteM", d.offRouteM), sp.getBoolean("darkMap", d.darkMap), sp.getString("w3wKey", "")!!,
-            OnlineUse.entries.find { it.name == sp.getString("onlineMap", null) } ?: d.onlineMap, sp.getBoolean("onlineRoaming", d.onlineRoaming),
-            sp.getStringSet("layers", null)?.mapNotNull { n -> MapLayer.entries.find { it.name == n } }?.toSet() ?: d.layers, sp.getBoolean("relief", d.relief), sp.getBoolean("ownFirst", d.ownFirst),
-            sp.getBoolean("showBivouacs", true), sp.getBoolean("showShelters", true), sp.getBoolean("showHuts", true),
-            Level.entries.find { it.name == sp.getString("planLevel", null) } ?: d.planLevel, sp.getInt("walkKmh", d.walkKmh),
-            sp.getBoolean("mobileDownloads", d.mobileDownloads), sp.getString("sosNumber", d.sosNumber)!!,
-            Experience.entries.find { it.name == sp.getString("experience", null) }, sp.getBoolean("miles", d.miles),
-        )
-        Format.imperial = _options.value.miles
-        packed.value = sp.getStringSet("packed", null).orEmpty().toSet()
+        ctx = c.applicationContext; sp = c.getSharedPreferences("options", Context.MODE_PRIVATE)
+        // On a new phone Android can bring back your settings, but never what was going on at that moment on the old one.
+        if (sp.all.isEmpty()) runCatching { copy.takeIf { it.exists() }?.let { restore(JSONObject(it.readText())) } }
+        use(from(sp.all)); packed.value = sp.getStringSet("packed", null).orEmpty().toSet()
     }
+    private fun use(o: Options) { Format.imperial = o.miles; if (Words.lang != o.lang) Words.use(o.lang) { n -> ctx.assets.open("lang/$n").bufferedReader().use { it.readText() } }; _options.value = o }
     fun update(change: (Options) -> Options) {
-        val o = change(_options.value); if (o == _options.value) return; Format.imperial = o.miles; _options.value = o
-        sp.edit {
-            putBoolean("autoScreen", o.autoScreen); putBoolean("faceCheck", o.faceCheck); putInt("idleSeconds", o.idleSeconds)
-            putString("gpsMode", o.gpsMode.name); putInt("offRouteM", o.offRouteM); putBoolean("darkMap", o.darkMap); putString("w3wKey", o.w3wKey)
-            putString("onlineMap", o.onlineMap.name); putBoolean("onlineRoaming", o.onlineRoaming)
-            putStringSet("layers", o.layers.map { it.name }.toSet()); putBoolean("relief", o.relief); putBoolean("ownFirst", o.ownFirst); putBoolean("showBivouacs", o.showBivouacs); putBoolean("showShelters", o.showShelters); putBoolean("showHuts", o.showHuts)
-            putString("planLevel", o.planLevel.name); putInt("walkKmh", o.walkKmh); putBoolean("mobileDownloads", o.mobileDownloads); putString("sosNumber", o.sosNumber); putString("experience", o.experience?.name); putBoolean("miles", o.miles)
-        }
+        val o = change(_options.value); if (o == _options.value) return; use(o); store(o)
+        kotlin.concurrent.thread(isDaemon = true) { runCatching { keepCopy() } }
     }
+    private fun store(o: Options) = sp.edit { map(o).forEach { (k, v) -> when (v) { is Boolean -> putBoolean(k, v); is Int -> putInt(k, v); is Set<*> -> putStringSet(k, v.map { it.toString() }.toSet()); else -> putString(k, v?.toString()) } } }
+
+    private fun map(o: Options): Map<String, Any?> = mapOf(
+        "autoScreen" to o.autoScreen, "faceCheck" to o.faceCheck, "idleSeconds" to o.idleSeconds, "gpsMode" to o.gpsMode.name, "offRouteM" to o.offRouteM, "darkMap" to o.darkMap, "w3wKey" to o.w3wKey,
+        "onlineMap" to o.onlineMap.name, "onlineRoaming" to o.onlineRoaming, "layers" to o.layers.map { it.name }.toSet(), "layersFor" to 4, "onlineMarks" to o.onlineMarks, "hidden" to o.hidden, "relief" to o.relief, "style" to o.style.name, "grid" to o.grid, "ownFirst" to o.ownFirst, "showBivouacs" to o.showBivouacs, "showShelters" to o.showShelters, "showHuts" to o.showHuts,
+        "planLevel" to o.planLevel.name, "walkKmh" to o.walkKmh, "mobileDownloads" to o.mobileDownloads, "sosNumber" to o.sosNumber, "experience" to o.experience?.name, "miles" to o.miles, "lang" to o.lang.code, "profile" to o.profile, "phoneBackup" to o.phoneBackup,
+    )
+    private fun from(m: Map<String, *>): Options {
+        val d = Options()
+        fun yes(k: String, other: Boolean) = m[k] as? Boolean ?: other
+        fun number(k: String, other: Int) = (m[k] as? Number)?.toInt() ?: other
+        fun text(k: String) = m[k] as? String
+        return Options(yes("autoScreen", d.autoScreen), yes("faceCheck", d.faceCheck), number("idleSeconds", d.idleSeconds), GpsMode.entries.find { it.name == text("gpsMode") } ?: d.gpsMode, number("offRouteM", d.offRouteM), yes("darkMap", d.darkMap), text("w3wKey") ?: "",
+            OnlineUse.entries.find { it.name == text("onlineMap") } ?: d.onlineMap, yes("onlineRoaming", d.onlineRoaming), (m["layers"] as? Set<*>)?.mapNotNull { n -> MapLayer.entries.find { it.name == n } }?.toSet()?.let { val since = number("layersFor", 1); (if (since < 2) it + MapLayer.POWER + MapLayer.BUILDINGS else it) + (if (since < 3) setOf(MapLayer.TALL) else emptySet()) + if (since < 4) setOf(MapLayer.FOOD, MapLayer.CAR, MapLayer.SPORTS) else emptySet() } ?: d.layers, (m["hidden"] as? Set<*>)?.map { it.toString() }?.toSet().orEmpty(), yes("onlineMarks", d.onlineMarks), yes("relief", d.relief), MapStyle.entries.find { it.name == text("style") } ?: d.style, yes("grid", d.grid), yes("ownFirst", d.ownFirst),
+            yes("showBivouacs", true), yes("showShelters", true), yes("showHuts", true), Level.entries.find { it.name == text("planLevel") } ?: d.planLevel, number("walkKmh", d.walkKmh), yes("mobileDownloads", d.mobileDownloads), text("sosNumber") ?: d.sosNumber,
+            Experience.entries.find { it.name == text("experience") }, yes("miles", d.miles), Lang.of(text("lang")) ?: d.lang, yes("profile", d.profile), yes("phoneBackup", d.phoneBackup))
+    }
+    private val copy get() = File(ctx.filesDir, "settings.json")
+    /** Your settings as a plain file, for a back-up. The what3words key stays out, because it is a password of sorts. */
+    @Synchronized fun keepCopy() {
+        val o = JSONObject(); (map(_options.value) - "w3wKey" + ("packed" to packed.value)).forEach { (k, v) -> o.put(k, if (v is Set<*>) JSONArray(v) else v) }
+        val part = File(ctx.filesDir, "settings.part"); part.writeText(o.toString()); part.renameTo(copy)
+    }
+    fun restore(o: JSONObject) {
+        val m = o.keys().asSequence().associateWith { k -> o.get(k).let { v -> if (v is JSONArray) (0 until v.length()).map { v.getString(it) }.toSet() else v } }
+        val new = from(m).copy(w3wKey = sp.getString("w3wKey", "")!!, faceCheck = false); store(new); use(new); (m["packed"] as? Set<*>)?.let { s -> pack(s.map { it.toString() }.toSet()) }
+    }
+    /** When you last saved a back-up file, or 0. */
+    var lastBackup: Long
+        get() = sp.getLong("lastBackup", 0)
+        set(v) = sp.edit { putLong("lastBackup", v) }
 
     /** What is ticked on the packing lists. */
     val packed = MutableStateFlow<Set<String>>(emptySet())
@@ -108,6 +156,10 @@ object Prefs {
     var activeRoute: String?
         get() = sp.getString("activeRoute", null)
         set(v) = sp.edit(commit = true) { putString("activeRoute", v) }
+    /** You have been on the route you follow, so leaving it is worth a warning, also after the app was restarted. */
+    var routeReached: Boolean
+        get() = sp.getBoolean("routeReached", true)
+        set(v) = sp.edit { putBoolean("routeReached", v) }
 
     fun download(file: String): Long = sp.getLong("dl:$file", -1)
     fun setDownload(file: String, id: Long?) = sp.edit(commit = true) { if (id == null) remove("dl:$file") else putLong("dl:$file", id) }

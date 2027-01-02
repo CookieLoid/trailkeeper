@@ -2,8 +2,9 @@ package app.trailkeeper.core
 
 import java.nio.ByteBuffer
 
-enum class SpotKind(val label: String, val plural: String) {
-    BIVOUAC("Bivouac or basic campsite", "Bivouacs and basic campsites"), SHELTER("Basic hut or shelter", "Basic huts and shelters"), HUT("Mountain hut", "Mountain huts")
+enum class SpotKind(private val one: String, private val many: String) {
+    BIVOUAC(key("Bivouac or basic campsite"), key("Bivouacs and basic campsites")), SHELTER(key("Basic hut or shelter"), key("Basic huts and shelters")), HUT(key("Mountain hut"), key("Mountain huts"));
+    val label get() = tr(one); val plural get() = tr(many)
 }
 
 data class Spot(val point: GeoPoint, val kind: SpotKind, val name: String, private val flags: Int) {
@@ -12,9 +13,9 @@ data class Spot(val point: GeoPoint, val kind: SpotKind, val name: String, priva
     val booking get() = flags and 64 != 0; val permit get() = flags and 128 != 0
     /** Only what the map data really says. Silence is not a promise. */
     fun facts(): List<String> = listOfNotNull(
-        if (booking) "Booking required" else null, if (permit) "Only with a permit, or for customers" else null,
-        fee?.let { if (it) "Costs money" else "Free" }, fire?.let { if (it) "Campfire allowed at the site" else "No campfires" },
-        water?.let { if (it) "Drinking water" else "No drinking water" },
+        if (booking) tr("Booking required") else null, if (permit) tr("Only with a permit, or for customers") else null,
+        fee?.let { if (it) tr("Costs money") else tr("Free") }, fire?.let { if (it) tr("Campfire allowed at the site") else tr("No campfires") },
+        water?.let { if (it) tr("Drinking water") else tr("No drinking water") },
     )
 }
 
@@ -41,9 +42,22 @@ class SpotIndex(bytes: ByteArray) {
         }
         return out
     }
+    fun closest(p: GeoPoint, k: SpotKind, n: Int): List<Spot> = Kinds.closest(p, n, size, { b.getInt(lat + 4 * it) / 1e5 }, { lon(it) }) { b.get(kind + it).toInt() == k.ordinal }.map { get(it) }
     fun near(p: GeoPoint, meters: Double, kinds: Set<SpotKind>): Spot? {
         val dLat = meters / 111_000; val dLon = dLat / Math.cos(Math.toRadians(p.lat)).coerceAtLeast(0.05)
         return find(p.lat - dLat, p.lon - dLon, p.lat + dLat, p.lon + dLon, kinds).minByOrNull { distanceM(it.point, p) }?.takeIf { distanceM(it.point, p) <= meters }
+    }
+    /** Places whose name has a word that starts with [folded], see [Fold]. The closest to [around] first. */
+    fun named(folded: String, around: GeoPoint?, max: Int): List<Spot> {
+        if (folded.length < 2) return emptyList()
+        // Most names fail on the first letter. Only the rest is worth making a text for.
+        val first = folded[0]; val out = ArrayList<Spot>()
+        for (i in 0 until size) {
+            val from = b.getInt(off + 4 * i); val to = b.getInt(off + 4 * i + 4); if (to - from < folded.length) continue; var hit = false; var start = true
+            for (k in from until to) { val c = b.get(text + k).toInt(); if (c < 0 || (start && (c or 32) == first.code) || (start && c == first.code)) { hit = true; break }; start = c == 32 || c == 45 || c == 40 || c == 39 || c == 47 }
+            if (!hit) continue; val n = Fold.of(String(b.array(), text + from, to - from)); if (n.startsWith(folded) || " $folded" in n) out.add(get(i))
+        }
+        return (if (around == null) out else out.sortedBy { distanceM(around, it.point) }).take(max)
     }
     private companion object { const val LON = 8 }
 }

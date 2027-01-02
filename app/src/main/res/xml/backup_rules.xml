@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- PhoneBackup chooses what goes along. Never name folders here: on a new phone they do not exist yet, and then Android quietly refuses every file in them. -->
+    <cloud-backup><include domain="file" path="." /></cloud-backup>
+    <device-transfer><include domain="file" path="." /></device-transfer>
+</data-extraction-rules>
