@@ -8,7 +8,7 @@ Only the newest release. This is an alpha made by a very small team, so there is
 
 Please do not put details of a security problem in a public issue.
 
-1. Open the **Security** tab of this project and choose **Report a vulnerability**.
+1. Open the **Security and quality** tab of this project and choose **Report a vulnerability**.
 2. Is that button not there? Open an issue that only says you found a security problem, without details, and ask for a private way to send them.
 
 Useful to include: the app version (at the bottom of Settings), your Android version, and the steps to repeat it. Leave out your own tracks and position.
