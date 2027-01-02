@@ -44,8 +44,13 @@ It works on phones without Google services. The app speaks English, Dutch, Frenc
 - The guide is a set of short summaries, not a course or medical advice. The camping rules are not legal advice.
 - Your routes and treks stay on the phone and in its own back-up: if your phone backs up to a Google account, your
   routes, treks and settings go along. You can switch that off under **Back-up** in the app.
-- Nobody gets your position. The weather service gets it rounded to about 1 km, only when you ask for a forecast. OpenTopoMap and
-  Amazon's public height data can see which area you look at while the online map is on, and Amazon also which areas you have maps of. what3words is optional and needs your own key.
+- No account, no analytics and no server of ours. Some services can see which area you look at or download. [PRIVACY.md](PRIVACY.md) says exactly who sees what, and how to send nothing.
+
+## More
+
+- [Guide to the app](docs/wiki/Home.md), from the first download to problems and fixes
+- [Privacy](PRIVACY.md)
+- [Security](SECURITY.md), and how to check your download
 
 ## Build
 

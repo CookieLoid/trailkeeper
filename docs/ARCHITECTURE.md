@@ -1,6 +1,6 @@
 # How Trailkeeper works
 
-Native Kotlin and Compose, about 6,500 lines, no native libraries, so one APK fits every phone.
+Native Kotlin and Compose, about 7,900 lines, no native libraries, so one APK fits every phone.
 
 | Folder | What it does |
 |---|---|
@@ -27,7 +27,7 @@ Native Kotlin and Compose, about 6,500 lines, no native libraries, so one APK fi
 - **`Overview`** is the only map up to zoom 9: soft hills, borders, main roads and towns, all inside the app. No online squares and no downloaded map there.
 - **`MapChoice`** picks one source for the whole screen closer in: your own maps when they fill it, otherwise the online map. Never both side by side. Your own map
   comes back when online squares stay away for four seconds.
-- **`MapSurface`** draws, from bottom to top: world outline, overview, downloaded map or online map, country names, places to sleep, route, track, plan, you.
+- **`MapSurface`** draws, from bottom to top: world outline, overview, downloaded map or online map, kilometre grid, landmarks (online map only), towers, places to sleep, route, track, plan, you.
 - **`MainActivity`** has five tabs (Map, Routes, Prepare, Guide, SOS) and a stack of pages on top (`Over`). Pages get everything through `LocalGo`.
 
 ## Where things sit, and why
@@ -67,6 +67,14 @@ Native Kotlin and Compose, about 6,500 lines, no native libraries, so one APK fi
   makers, as Garmin's own page could not be read. An inReach without a map screen gets the route as at most 200 points.
 - Tapping a symbol: `WhatIs` reads the squares under the finger from the map file, and `Symbols` decides which symbol the style gives them. `symbols.json` is made by
   `tools/build_symbols.py`, which takes the conditions from the style, so run it after `build_style.py`. The meanings are ours and live in that script.
+- **Symbol switches.** The builders put a mark around every drawn symbol in the style. `StyleFilter` leaves out what you turned off before the map engine reads the style, and `Switches` says what belongs to a
+  symbol. Drawn symbols are kept per app version (`App.kt`), as the map engine reuses old pictures with the same name.
+- **Landmarks on the online map.** `landmarks.pack` has almost three million places, made by `tools/build_marks.py` from Overpass lists. `MarkIndex` reads it straight from the app file and unpacks only the squares of one
+  degree you look at, so it costs almost no memory. It must stay uncompressed (`noCompress`). Ask Overpass for one list at a time and wait when it says 429.
+- **Search for a kind of place.** `Kinds` finds what you mean, in your language or English. `Nearby` first takes the worldwide lists and then reads your downloaded maps in rings around you, up to 25 km or 20 seconds.
+- Pictures along a line, such as pylons, are repeated at a fixed distance on the screen and do not stand on real spots. So they are only there when zoomed out (13 and 14).
+- **Privacy and security.** `PRIVACY.md` and `SECURITY.md` make promises about the code. Change them together with any new connection, permission or stored file.
+- **Wiki.** The pages are in `docs/wiki/`. The wiki on GitHub is a copy, with `.md` taken out of the links between pages.
 - `overview.bin` and `relief/` are made by `tools/build_overview.py` from Natural Earth. The colours of the overview, `world.xml` and `style.zip` belong together.
 - A country map is empty in part of its rectangle. `MapCoverage` reads from the file's index where it really has something, also for the route check.
 - The dark map has no relief: swapping light and dark would turn valleys into ridges. Both looks keep their own drawn squares.
